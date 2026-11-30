@@ -17,6 +17,24 @@ async function savePrivatePdf(file) {
   return path;
 }
 
+// "1, 2, 5-7" -> {1,2,5,6,7}
+function parseSkip(txt) {
+  const out = new Set();
+  String(txt || "").split(/[,;\s]+/).forEach((part) => {
+    const m = part.match(/^(\d+)(?:\s*[-–a]\s*(\d+))?$/i);
+    if (!m) return;
+    const a = +m[1], b = m[2] ? +m[2] : a;
+    for (let n = Math.min(a, b); n <= Math.max(a, b) && n - Math.min(a, b) < 2000; n++) out.add(n);
+  });
+  return out;
+}
+// mostra os números de forma compacta: [1,2,3,7] -> "1-3, 7"
+function skipText(nums) {
+  const a = [...nums].sort((x, y) => x - y), out = [];
+  for (let i = 0; i < a.length; i++) { let j = i; while (a[j + 1] === a[j] + 1) j++; out.push(j > i ? `${a[i]}-${a[j]}` : `${a[i]}`); i = j; }
+  return out.join(", ");
+}
+
 export default function Miolos({ settings, saveSettings, setToast }) {
   const m = settings.miolos || {};
   const mark = m.watermark ?? (settings.arts?.watermark || settings.name || "");
@@ -127,6 +145,12 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
   const [range, setRange] = useState({ from: initial.page_from || 1, to: initial.page_to || 1 });
   const [busy, setBusy] = useState("");
   const [view, setView] = useState(false);
+  // páginas que ficaram de fora no último salvamento (calculadas a partir das páginas guardadas)
+  const [skip, setSkip] = useState(() => {
+    const have = new Set((initial.pages || []).map((p, i) => p.n || (initial.page_from || 1) + i));
+    const miss = []; for (let n = initial.page_from || 1; n <= (initial.page_to || 0); n++) if (!have.has(n)) miss.push(n);
+    return skipText(miss);
+  });
   const set = (p) => setF({ ...f, ...p });
   const products = [...new Set((list || []).map((x) => x.product).filter(Boolean))];
   const subtypes = [...new Set((list || []).filter((x) => x.product === f.product).map((x) => x.subtype).filter(Boolean))];
@@ -161,10 +185,13 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
     const max = total || Infinity;
     const from = Math.max(1, Math.min(max, parseInt(range.from) || 1));
     const to = Math.max(from, Math.min(max, parseInt(range.to) || from));
-    if (to - from + 1 > MAX_PREVIEW) return setToast(`Escolha no máximo ${MAX_PREVIEW} páginas de prévia.`);
+    const skipped = parseSkip(skip);
+    const wanted = []; for (let n = from; n <= to; n++) if (!skipped.has(n)) wanted.push(n);
+    if (!wanted.length) return setToast("Todas as páginas do intervalo foram excluídas. Deixe pelo menos uma.");
+    if (wanted.length > MAX_PREVIEW) return setToast(`Escolha no máximo ${MAX_PREVIEW} páginas de prévia.`);
 
     const old = pdf ? {} : ready();               // PDF novo: refaz tudo
-    const need = []; for (let n = from; n <= to; n++) if (!old[n]) need.push(n);
+    const need = wanted.filter((n) => !old[n]);
     let doc = pdf?.doc, closeTemp = null, pdf_path = f.pdf_path || "";
     const made = {};
     try {
@@ -198,7 +225,7 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
       setBusy(""); return setToast(err.message || String(err));
     }
     closeTemp?.();
-    const pages = []; for (let n = from; n <= to; n++) pages.push(made[n] || { ...old[n], n });
+    const pages = wanted.map((n) => made[n] || { ...old[n], n });
     const keep = new Set(pages.flatMap((p) => [p.full, p.thumb]));
     removeStored((f.pages || []).flatMap((p) => [p.full, p.thumb]).filter((u) => !keep.has(u)));
 
@@ -217,7 +244,9 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
     onSaved(data);
   }
 
-  const count = Math.max(0, (parseInt(range.to) || 0) - (parseInt(range.from) || 0) + 1);
+  const fromN = parseInt(range.from) || 0, toN = parseInt(range.to) || 0;
+  const skipSet = parseSkip(skip);
+  let count = 0, cut = 0; for (let n = fromN; n <= toN && n - fromN < 5000; n++) skipSet.has(n) ? cut++ : count++;
   return (
     <>
       <div className="ad-titlebar">
@@ -252,7 +281,10 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
               <Field label="Mostrar da página"><input type="number" inputMode="numeric" min="1" max={total || undefined} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
               <Field label={total ? `Até a página (o PDF tem ${total})` : "Até a página"}><input type="number" inputMode="numeric" min="1" max={total || undefined} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
             </div>
-            <p className={count > MAX_PREVIEW || count < 1 ? "ad-error" : "ad-muted"}>{count < 1 ? "Intervalo inválido." : `${count} página(s) de prévia.`}{count > MAX_PREVIEW && ` Máximo de ${MAX_PREVIEW}.`} As páginas que já existem são reaproveitadas; só as novas são preparadas.</p>
+            <Field label="Exceto as páginas (opcional)" hint="Páginas do intervalo que o cliente NÃO vai ver, como calendários de anos anteriores. Separe por vírgula e use hífen para sequências. Ex.: 1, 2, 5-7">
+              <input value={skip} inputMode="text" placeholder="Ex.: 3, 4, 10-12" onChange={(e) => setSkip(e.target.value)} />
+            </Field>
+            <p className={count > MAX_PREVIEW || count < 1 ? "ad-error" : "ad-muted"}>{count < 1 ? "Nenhuma página para mostrar." : `${count} página(s) de prévia${cut ? ` (${cut} excluída(s))` : ""}.`}{count > MAX_PREVIEW && ` Máximo de ${MAX_PREVIEW}.`} As páginas que já existem são reaproveitadas; só as novas são preparadas.</p>
             {f.pages.length > 0 && <button className="ad-btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setView(true)}>Ver prévia atual</button>}
           </>
         )}
