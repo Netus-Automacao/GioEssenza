@@ -196,8 +196,11 @@ export default function Catalog({ settings: s, categories = [], products = [], p
       </div>
       <Hero s={s} />
       <section className="ident">
-        <h1>{s.name}</h1>
-        {s.slogan && <p className="slogan">{s.slogan}</p>}
+        {/* com logotipo, nome e slogan já aparecem nele: o nome fica só para leitores de tela e buscadores */}
+        {s.logo ? <h1 className="sr-only">{s.name}{s.slogan ? ` — ${s.slogan}` : ""}</h1> : <>
+          <h1>{s.name}</h1>
+          {s.slogan && <p className="slogan">{s.slogan}</p>}
+        </>}
         {s.hours.show && open !== null && <span className={`status ${open ? "on" : "off"}`}>{open ? "Aberto agora" : "Fechado agora"}</span>}
         {s.description && <p className="desc">{s.description}</p>}
         {(() => {

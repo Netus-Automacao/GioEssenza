@@ -915,3 +915,6 @@ input[type=range]{touch-action:pan-y}
 .sv-ohead b{grid-column:3;grid-row:1/3}
 .sv-period .ad-seg{flex-wrap:wrap}
 @media(max-width:600px){.sv-period .ad-seg button{padding:.45rem .7rem;font-size:.85rem}.sv-kpis{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.sv-kpi b{font-size:1.1rem}.sv-kpi.strong{grid-column:1/-1}}
+
+/* texto só para leitores de tela */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
