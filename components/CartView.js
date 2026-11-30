@@ -6,6 +6,9 @@ import { useCart, setQty, removeItem, clearCart } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
 import { WaIcon } from "./Icons";
 
+// a mensagem do pedido começa cumprimentando a dona da loja pelo nome
+const GREET = "Giovana";
+
 // (41) 99999-9999 — celular com 9 dígitos; (41) 3333-4444 — fixo
 const fmtPhone = (d) => (d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d);
 const phoneDigits = (v) => String(v || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
@@ -41,8 +44,7 @@ export default function CartView({ settings: s }) {
     if (!date) return setErr("Informe a data desejada ou do evento.");
     sending.current = true;
     const L = "━━━━━━━━━━━━━";
-    const store = (s.name || "").trim(); // sem nome da loja cadastrado, não sai "Olá, **!"
-    const out = [store ? `Olá, *${store}*! 😊` : "Olá! 😊", "Gostaria de fazer um pedido.", "", `👤 *Cliente:* ${name.trim()}`, `📱 *WhatsApp:* ${fmtPhone(digits)}`, "", L, "*DADOS DO PEDIDO*", ""];
+    const out = [`Olá, ${GREET}! 😊`, "Gostaria de fazer um pedido.", "", `👤 *Cliente:* ${name.trim()}`, `📱 *WhatsApp:* ${fmtPhone(digits)}`, "", L, "*DADOS DO PEDIDO*", ""];
     items.forEach((x, i) => {
       out.push(`• *Item ${i + 1}: ${x.name}*`, `• *Quantidade:* ${saleLabel(x, x.qty)}`);
       x.lines.filter((l) => !/^Kit:/.test(l)).forEach((l) => {
