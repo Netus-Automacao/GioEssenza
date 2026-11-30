@@ -20,8 +20,8 @@ export const COMPANY = {
   instagram: "@gio.essenza",
 };
 
-/* ícones redondos como imagem SVG com cores fixas: o html2canvas (PDF) posiciona <img> com
-   precisão, mas desalinha SVG embutido e não resolve currentColor/variáveis CSS */
+/* ícones redondos como imagem SVG com cores fixas (usados na tela e, em alta resolução, no PDF);
+   imagem evita diferenças de alinhamento e de cor entre navegadores */
 const GLYPH = {
   whatsapp: (fg) => `<path fill="${fg}" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7c.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/>`,
   instagram: (fg) => `<g fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17.5" cy="6.5" r="1.2" fill="${fg}"/>`,
@@ -204,19 +204,18 @@ export default function ReceiptDocument({ r, logo, company, brand, scale = 1, po
   );
 }
 
-/* PDF: cada página vira uma imagem nítida (2×) em uma folha A4 */
-export async function buildReceiptPdf(root) {
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-  await document.fonts?.ready;
-  const imgs = [...root.querySelectorAll("img")];
-  await Promise.all(imgs.map((im) => (im.complete ? null : new Promise((ok) => { im.onload = ok; im.onerror = ok; }))));
-  const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
-  const pages = [...root.querySelectorAll(".rc-page")];
-  for (let i = 0; i < pages.length; i++) {
-    const canvas = await html2canvas(pages[i], { scale: 2, useCORS: true, backgroundColor: "#FFFFFF", logging: false, width: PAGE_W, height: PAGE_H, windowWidth: PAGE_W, scrollX: 0, scrollY: 0,
-      onclone: (d) => { const rt = d.querySelector(".rc-print-root"); if (rt) { rt.style.left = "0"; rt.style.top = "0"; } } });
-    if (i) pdf.addPage();
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.93), "JPEG", 0, 0, 210, 297);
-  }
-  return pdf.output("blob");
+/* PDF vetorial em qualidade de impressão (ver receiptPdf.js) */
+const PDF_THEME = {
+  border: "scallops", line: "#E4DCCB", beige: "#F1EADC",
+  fonts: { Montserrat: [500, 600, 700], Lato: [400, 600, 700] },
+  fallback: { title: "Montserrat", body: "Lato" },
+};
+export async function buildReceiptPdf({ r, logo, company, brand }) {
+  const { buildVectorPdf } = await import("./receiptPdf");
+  const vars = brandVars(brand);
+  return buildVectorPdf({
+    r, logo, brand, vars, theme: PDF_THEME,
+    company: { ...COMPANY, ...(company || {}) },
+    icons: { whatsapp: iconSrc("whatsapp", vars["--rc-g"], vars["--rc-bg"]), instagram: iconSrc("instagram", vars["--rc-g"], vars["--rc-bg"]) },
+  });
 }
