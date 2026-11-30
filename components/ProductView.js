@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import MioloViewer from "./MioloViewer";
 import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE } from "@/lib/data";
 import { addToCart } from "@/lib/cart";
+import { logView } from "@/lib/track";
 import CartButton from "./CartButton";
 
 const suggestions = (f) => String(f.suggestions || "").split("\n").map((x) => x.trim()).filter(Boolean);
@@ -30,6 +31,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [qty, setQty] = useState(1);
   const [err, setErr] = useState("");
   const [added, setAdded] = useState(false);
+  useEffect(() => { if (!preview) logView(p.id); }, [p.id]);
   const mioloCat = p.specs?.miolo_cat || "";
   const [miolos, setMiolos] = useState([]);
   const [miolo, setMiolo] = useState(null);

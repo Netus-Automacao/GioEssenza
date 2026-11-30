@@ -33,7 +33,7 @@ export function TabGeral({ s, set, save, prods, setToast, setTab }) {
   const activeCount = prods.filter((p) => p.active).length;
   return (
     <>
-      <h1 className="ad-h1">Geral</h1>
+      <h1 className="ad-h1">Visão geral</h1>
       <Card title="Situação do catálogo" desc="Quando desativado, os clientes veem uma mensagem de catálogo temporariamente indisponível.">
         <Toggle label={s.active ? "Catálogo ativo" : "Catálogo desativado"} hint={s.active ? "Qualquer pessoa com o link vê seus produtos." : "Ninguém consegue ver os produtos agora."}
           checked={s.active} onChange={(v) => save({ ...s, active: v })} />

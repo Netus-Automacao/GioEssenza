@@ -3,7 +3,7 @@
 Catálogo virtual com área administrativa. Next.js 14 + Supabase, hospedado na Vercel.
 
 - **Catálogo público:** `/`, `/produto/[id]` e `/carrinho`
-- **Painel:** `/admin/login`, `/admin/dashboard`, `/admin/loja`, `/admin/banner`, `/admin/cores`, `/admin/horarios`, `/admin/entrega`, `/admin/categorias`, `/admin/produtos`
+- **Painel:** `/admin/login`, `/admin/dashboard`, `/admin/recibos`, `/admin/vendas`, `/admin/loja`, `/admin/banner`, `/admin/cores`, `/admin/horarios`, `/admin/entrega`, `/admin/categorias`, `/admin/produtos`
 
 ## 1. Supabase (banco, login e imagens)
 1. Crie um projeto em https://supabase.com (plano gratuito).
@@ -42,3 +42,13 @@ Como o pedido é concluído no WhatsApp, o site não sabe quando a venda foi con
 
 ## Carrinho
 Fica salvo no navegador do cliente. Os dados da loja e dos produtos ficam sempre no banco (Supabase).
+
+## Recibos e Gestão de vendas
+Rode **uma vez** `supabase/migration_recibos_gestao.sql` no SQL Editor (pode rodar de novo sem duplicar nada). Ele cria:
+- `receipts`, `receipt_counters`, `receipt_events` — recibos com numeração anual automática (0001/26, 0002/26… reinicia em 0001/27), gerada no banco e segura com dois recibos ao mesmo tempo. Recibo não é excluído, só cancelado; o número cancelado não volta a ser usado.
+- Em `orders`: `number` (nº do pedido), `source` (`site`/`manual`), `client_ref` (impede o mesmo envio do carrinho virar dois pedidos), `updated_at`, e `order_events` (histórico de situação e edições).
+- `search_logs` e `product_views` — buscas e visualizações do catálogo, anônimas (sem nome, IP ou identificação).
+- `admins` + função `is_admin()` — pedidos, recibos e relatórios só abrem para quem está nessa lista. As contas que já existem entram automaticamente. **Se criar outra conta de administradora**, adicione no SQL Editor: `insert into admins (user_id) select id from auth.users where email = 'email@exemplo.com';`
+- `admin_settings` — assinatura e dados do rodapé do recibo (não ficam públicos).
+
+O faturamento da Gestão de vendas é a soma dos pedidos não cancelados. O site não registra pagamentos, então esse valor não é o valor recebido.
