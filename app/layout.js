@@ -1,4 +1,5 @@
 import ProtectImages from "@/components/ProtectImages";
+import RecoveryRedirect from "@/components/RecoveryRedirect";
 import "./globals.css";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -24,7 +25,7 @@ export default async function RootLayout({ children }) {
         <link rel="stylesheet" href={fontsHref([f.title, f.body, "Figtree", "Marcellus"])} />
         {fontFaceCss(f) && <style dangerouslySetInnerHTML={{ __html: fontFaceCss(f) }} />}
       </head>
-      <body><ProtectImages />{children}</body>
+      <body><ProtectImages /><RecoveryRedirect />{children}</body>
     </html>
   );
 }
