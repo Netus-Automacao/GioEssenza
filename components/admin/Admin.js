@@ -9,10 +9,13 @@ import Categories from "./Categories";
 import Orders from "./Orders";
 import Arts from "./Arts";
 import Miolos from "./Miolos";
+import Receipts from "./Receipts";
+import Sales from "./Sales";
 
 const TABS = [
-  ["dashboard", "Geral"], ["loja", "Identidade da loja"], ["banner", "Banner de destaque"], ["cores", "Cores e fontes"],
-  ["horarios", "Horário de funcionamento"], ["entrega", "Entrega e retirada"], ["pagamento", "Pagamento"], ["sobre", "Sobre nós"], ["avaliacoes", "Avaliações"], ["politicas", "Políticas"], ["categorias", "Categorias"], ["produtos", "Produtos"], ["artes", "Artes disponíveis"], ["miolos", "Miolos disponíveis"], ["pedidos", "Pedidos"],
+  ["dashboard", "Visão geral"], ["produtos", "Produtos"], ["pedidos", "Pedidos"], ["recibos", "Recibos"], ["vendas", "Gestão de vendas"],
+  ["loja", "Identidade da loja"], ["banner", "Banner de destaque"], ["cores", "Cores e fontes"],
+  ["horarios", "Horário de funcionamento"], ["entrega", "Entrega e retirada"], ["pagamento", "Pagamento"], ["sobre", "Sobre nós"], ["avaliacoes", "Avaliações"], ["politicas", "Políticas"], ["categorias", "Categorias"], ["artes", "Artes disponíveis"], ["miolos", "Miolos disponíveis"],
 ];
 const go = (t) => window.history.pushState(null, "", `/admin/${t}`);
 
@@ -54,6 +57,7 @@ function Dashboard({ initialTab }) {
   const [toast, setToast] = useState("");
   const [newOrders, setNewOrders] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [receiptIntent, setReceiptIntent] = useState(null); // pedido escolhido na Gestão de vendas
 
   async function load() {
     const [s, c, p] = await Promise.all([
@@ -86,7 +90,7 @@ function Dashboard({ initialTab }) {
   }
 
   const props = { s: draft, set, save, cats, prods, setToast, setTab };
-  const isSettings = !["produtos", "categorias", "pedidos"].includes(tab);
+  const isSettings = !["produtos", "categorias", "pedidos", "recibos", "vendas"].includes(tab);
 
   return (
     <div className="ad">
@@ -110,6 +114,8 @@ function Dashboard({ initialTab }) {
         {tab === "avaliacoes" && <TabAvaliacoes {...props} />}
         {tab === "politicas" && <TabPoliticas {...props} />}
         {tab === "pedidos" && <Orders setToast={setToast} onCount={setNewOrders} settings={saved} saveSettings={save} />}
+        {tab === "recibos" && <Receipts settings={saved} setToast={setToast} intent={receiptIntent} clearIntent={() => setReceiptIntent(null)} />}
+        {tab === "vendas" && <Sales prods={prods} setToast={setToast} onReceipt={(order) => { setReceiptIntent({ order }); setTab("recibos"); }} />}
         {tab === "categorias" && <Categories cats={cats} setCats={setCats} prods={prods} setToast={setToast} setTab={setTab} />}
         {tab === "miolos" && <Miolos settings={saved} saveSettings={save} setToast={setToast} />}
         {tab === "artes" && <Arts settings={saved} saveSettings={save} setToast={setToast} />}

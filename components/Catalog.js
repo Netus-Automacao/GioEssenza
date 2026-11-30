@@ -1,4 +1,5 @@
 "use client";
+import { logSearch } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { brl, waLink, openStatus, hasPromo, productAvailable, DAYS, cssVars, hourLabel, saleBadge, paymentLists, hexToRgbArr } from "@/lib/data";
@@ -101,6 +102,12 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   const featured = visible.filter((p) => p.featured);
   const results = q ? visible.filter((p) => `${p.name} ${p.description || ""}`.toLowerCase().includes(q.toLowerCase())) : [];
   const current = cats.find((c) => c.id === cat);
+  // registra a busca (anônima) quando a pessoa para de digitar
+  useEffect(() => {
+    if (preview || q.trim().length < 2) return;
+    const t = setTimeout(() => logSearch(q, results.length), 1500);
+    return () => clearTimeout(t);
+  }, [q]);
   const wa = s.whatsapp_enabled && s.whatsapp;
   const vars = { ...cssVars(s.colors, s.fonts, s.shadow), "--logo": `${Number(s.logo_size) || 185}px` };
 

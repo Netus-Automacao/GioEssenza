@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { brl, cssVars, waLink, saleLabel, paymentLists } from "@/lib/data";
 import { useCart, setQty, removeItem, clearCart } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
@@ -24,7 +24,9 @@ export default function CartView({ settings: s }) {
   const wa = s.whatsapp_enabled && s.whatsapp;
 
   const [err, setErr] = useState("");
+  const sending = useRef(false); // impede que dois toques rápidos gerem dois pedidos
   function send() {
+    if (sending.current) return;
     setErr("");
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length < 2) return setErr("Informe seu nome e sobrenome.");
@@ -33,6 +35,7 @@ export default function CartView({ settings: s }) {
     if (modes.length && !mode) return setErr("Escolha como prefere receber o pedido.");
     if (pay.methods.length && !method) return setErr("Escolha a forma de pagamento.");
     if (!date) return setErr("Informe a data desejada ou do evento.");
+    sending.current = true;
     const L = "━━━━━━━━━━━━━";
     const out = [`Olá, *${s.name}*! 😊`, "Gostaria de fazer um pedido.", "", `👤 *Cliente:* ${name.trim()}`, `📱 *WhatsApp:* ${phone.trim()}`, "", L, "*DADOS DO PEDIDO*", ""];
     items.forEach((x, i) => {
@@ -59,10 +62,14 @@ export default function CartView({ settings: s }) {
       wanted_date: date || null, theme: theme.trim(), doubts: doubts.trim(), message,
       items: items.map((x) => ({ id: x.id, name: x.name, qty: x.qty, price: x.price, lines: x.lines, photo: x.photo, label: saleLabel(x, x.qty) })),
     };
-    supabase.from("orders").insert(order).then(({ error }) => {
-      // se a coluna de WhatsApp ainda não existir no banco, registra sem ela
-      if (error && /phone/i.test(error.message)) { const { phone: _p, ...rest } = order; supabase.from("orders").insert(rest); }
+    // client_ref: identificador único deste envio; o banco recusa o mesmo envio duas vezes
+    const ref = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : null;
+    const insert = (row) => supabase.from("orders").insert(row).then(({ error }) => {
+      // se o banco ainda não tiver alguma coluna nova, registra sem ela
+      if (error && /client_ref/i.test(error.message) && "client_ref" in row) { const { client_ref: _c, ...rest } = row; return insert(rest); }
+      if (error && /phone/i.test(error.message) && "phone" in row) { const { phone: _p, ...rest } = row; return insert(rest); }
     }, () => {});
+    insert(ref ? { ...order, client_ref: ref } : order);
     clearCart();
     setSent(true);
   }

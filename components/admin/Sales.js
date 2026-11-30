@@ -1,0 +1,393 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { brl } from "@/lib/data";
+import { Card, Field } from "./ui";
+import {
+  MONTHS, MONTHS_SHORT, STATUS_LABEL, STATUS_HINT, STATUSES, TIER_LABEL, summary, monthly, productRanking, annual, yearsOf, yearComparison,
+  searchStats, inPeriod, periodLabel, fmtDate, todayLocal, localDate, localNoonISO, orderCode, norm, parseMoney, moneyInput, round2, formatPhone, isValid,
+} from "@/lib/sales";
+
+const SECTIONS = [["painel", "Painel"], ["pedidos", "Pedidos"], ["produtos", "Produtos"], ["anual", "Fechamento anual"], ["pesquisas", "Pesquisas"]];
+const pct = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${String(v).replace(".", ",")}%`);
+const NA = <span className="sv-na">indisponível</span>;
+
+export default function Sales({ prods, setToast, onReceipt }) {
+  const [sec, setSec] = useState("painel");
+  const [orders, setOrders] = useState(null);
+  const [err, setErr] = useState("");
+  const now = todayLocal();
+  const [period, setPeriod] = useState({ kind: "month", y: +now.slice(0, 4), m: +now.slice(5, 7), from: "", to: "" });
+
+  async function load() {
+    const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(10000);
+    if (error) { setErr(error.message); setOrders([]); return; }
+    setErr(""); setOrders(data);
+  }
+  useEffect(() => { load(); }, []);
+
+  if (orders === null) return <p className="ad-muted">Carregando vendas…</p>;
+  if (err) {
+    return (<><h1 className="ad-h1">Gestão de vendas</h1><p className="ad-alert">{/number|source|column/i.test(err) ? <>Falta atualizar o banco. Rode o arquivo <b>supabase/migration_recibos_gestao.sql</b> no SQL Editor do Supabase e recarregue.</> : `Não foi possível carregar os pedidos: ${err}`}</p></>);
+  }
+  const years = yearsOf(orders);
+  const inP = orders.filter((o) => inPeriod(o.created_at, period));
+  const replace = (row) => setOrders((l) => (l.some((x) => x.id === row.id) ? l.map((x) => (x.id === row.id ? row : x)) : [row, ...l]));
+
+  return (
+    <>
+      <div className="ad-titlebar">
+        <h1 className="ad-h1">Gestão de vendas</h1>
+        <button className="ad-btn ghost" onClick={load}>Atualizar</button>
+      </div>
+      <div className="ad-filters sv-sections">
+        {SECTIONS.map(([k, l]) => <button key={k} className={sec === k ? "on" : ""} onClick={() => setSec(k)}>{l}</button>)}
+      </div>
+      {sec !== "anual" && <PeriodBar p={period} setP={setPeriod} years={years} />}
+      {sec === "painel" && <Panel orders={inP} all={orders} period={period} prods={prods} years={years} go={setSec} />}
+      {sec === "pedidos" && <OrderHistory orders={inP} period={period} prods={prods} setToast={setToast} onReceipt={onReceipt} replace={replace} />}
+      {sec === "produtos" && <Products orders={inP} period={period} prods={prods} />}
+      {sec === "anual" && <Annual orders={orders} prods={prods} years={years} />}
+      {sec === "pesquisas" && <Searches period={period} prods={prods} orders={inP} />}
+    </>
+  );
+}
+
+function PeriodBar({ p, setP, years }) {
+  const kinds = [["month", "Mês"], ["year", "Ano"], ["range", "Período"], ["all", "Todo o histórico"]];
+  return (
+    <div className="sv-period">
+      <div className="ad-seg">{kinds.map(([k, l]) => <button key={k} className={p.kind === k ? "on" : ""} onClick={() => setP({ ...p, kind: k })}>{l}</button>)}</div>
+      {p.kind === "month" && <select className="ad-input" value={p.m} onChange={(e) => setP({ ...p, m: +e.target.value })} aria-label="Mês">{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>}
+      {(p.kind === "month" || p.kind === "year") && <select className="ad-input" value={p.y} onChange={(e) => setP({ ...p, y: +e.target.value })} aria-label="Ano">{years.map((y) => <option key={y}>{y}</option>)}</select>}
+      {p.kind === "range" && (<>
+        <label className="sv-mini"><span>De</span><input type="date" className="ad-input" value={p.from} onChange={(e) => setP({ ...p, from: e.target.value })} /></label>
+        <label className="sv-mini"><span>Até</span><input type="date" className="ad-input" value={p.to} onChange={(e) => setP({ ...p, to: e.target.value })} /></label>
+      </>)}
+    </div>
+  );
+}
+
+const Kpi = ({ label, value, hint, strong }) => (
+  <div className={`sv-kpi${strong ? " strong" : ""}`}><span>{label}</span><b>{value}</b>{hint && <em>{hint}</em>}</div>
+);
+
+function RevenueNote() {
+  return <p className="ad-note sv-revnote">Faturamento = soma dos pedidos não cancelados. O site não registra pagamentos, então esse valor <b>não é o valor efetivamente recebido</b>.</p>;
+}
+
+function Panel({ orders, all, period, prods, years, go }) {
+  const s = summary(orders);
+  const chartYear = period.kind === "month" || period.kind === "year" ? period.y : years[0];
+  const rk = productRanking(orders, prods);
+  return (
+    <>
+      <Card title={`Resumo — ${periodLabel(period)}`}>
+        <div className="sv-kpis">
+          <Kpi strong label="Faturamento de pedidos" value={brl(s.revenue)} hint={`${s.valid} pedido(s) válido(s)`} />
+          <Kpi label="Pedidos realizados" value={s.placed} hint={`${s.site} pelo site · ${s.manual} manual(is)`} />
+          <Kpi label="Valor médio por pedido" value={s.avg == null ? NA : brl(s.avg)} />
+          <Kpi label="Novos pedidos" value={s.by.novo} hint={STATUS_HINT.novo} />
+          <Kpi label="Em aberto" value={s.by.aprovado} hint={STATUS_HINT.aprovado} />
+          <Kpi label="Em produção" value={s.by.producao} />
+          <Kpi label="Finalizados" value={s.by.pronto} hint={STATUS_HINT.pronto} />
+          <Kpi label="Entregues" value={s.by.entregue} />
+          <Kpi label="Cancelados" value={s.canceled} hint={s.canceled ? `${brl(s.canceledValue)} fora do faturamento` : undefined} />
+        </div>
+        <RevenueNote />
+      </Card>
+      <Card title={`Desempenho mensal de ${chartYear}`} desc="Faturamento de cada mês (barras) e quantidade de pedidos válidos.">
+        <MonthChart rows={monthly(all, chartYear)} />
+      </Card>
+      <Card title="Produtos mais vendidos" desc={`Por unidades vendidas — ${periodLabel(period)}.`} aside={<button className="ad-btn ghost sm" onClick={() => go("produtos")}>Ver relatório completo</button>}>
+        {rk.sold.length === 0 ? <p className="ad-muted">Nenhuma venda no período.</p> : <RankTable rows={rk.sold.slice(0, 5)} />}
+      </Card>
+    </>
+  );
+}
+
+function MonthChart({ rows }) {
+  const max = Math.max(...rows.map((r) => r.revenue), 0);
+  if (!max) return <p className="ad-muted">Sem vendas registradas neste ano.</p>;
+  const best = rows.reduce((a, b) => (b.revenue > a.revenue ? b : a));
+  return (
+    <>
+      <div className="sv-chart" role="img" aria-label="Gráfico de faturamento por mês">
+        {rows.map((r) => (
+          <div key={r.m} className="sv-col" title={`${MONTHS[r.m - 1]}: ${brl(r.revenue)} em ${r.orders} pedido(s)`}>
+            <span className="sv-val">{r.revenue ? brl(r.revenue).replace(/,00$/, "") : ""}</span>
+            <div className="sv-bar-area"><div className={`sv-bar${r.m === best.m ? " best" : ""}`} style={{ height: `${Math.max(r.revenue ? 3 : 0, (r.revenue / max) * 100)}%` }} /></div>
+            <span className="sv-m">{MONTHS_SHORT[r.m - 1]}</span>
+            <span className="sv-n">{r.orders ? `${r.orders} ped.` : "—"}</span>
+          </div>
+        ))}
+      </div>
+      <details className="sv-details"><summary>Ver em tabela</summary>
+        <table className="sv-table"><thead><tr><th>Mês</th><th className="r">Faturamento</th><th className="r">Pedidos válidos</th><th className="r">Cancelados</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.m}><td>{MONTHS[r.m - 1]}</td><td className="r">{brl(r.revenue)}</td><td className="r">{r.orders}</td><td className="r">{r.canceled}</td></tr>)}</tbody></table>
+      </details>
+    </>
+  );
+}
+
+function RankTable({ rows, showTier }) {
+  return (
+    <div className="sv-table-wrap">
+      <table className="sv-table">
+        <thead><tr><th>#</th><th>Produto</th><th className="r">Unidades</th><th className="r">Pedidos</th><th className="r">Faturamento</th>{showTier && <th>Faixa</th>}</tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.key}><td>{r.rank ?? "—"}</td><td>{r.name}{!r.inCatalog && <span className="ad-muted"> (fora do catálogo)</span>}</td>
+            <td className="r">{r.units}</td><td className="r">{r.orders}</td><td className="r">{brl(r.revenue)}</td>
+            {showTier && <td><span className={`sv-tier ${r.tier}`}>{TIER_LABEL[r.tier]}</span></td>}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function Products({ orders, period, prods }) {
+  const rk = productRanking(orders, prods);
+  const [tier, setTier] = useState("");
+  const rows = tier === "none" ? rk.unsold : rk.sold.filter((r) => !tier || r.tier === tier);
+  const counts = { top: 0, mid: 0, low: 0 }; rk.sold.forEach((r) => counts[r.tier]++);
+  return (
+    <>
+      <Card title={`Ranking de produtos — ${periodLabel(period)}`} desc="Só pedidos não cancelados. Os produtos vendidos são divididos em três faixas pela posição no ranking. Nenhum produto é alterado ou desativado automaticamente.">
+        <div className="ad-filters">
+          {[["", `Todos vendidos (${rk.sold.length})`], ["top", `Mais vendidos (${counts.top})`], ["mid", `Intermediários (${counts.mid})`], ["low", `Poucas vendas (${counts.low})`], ["none", `Sem vendas (${rk.unsold.length})`]]
+            .map(([k, l]) => <button key={k} className={tier === k ? "on" : ""} onClick={() => setTier(k)}>{l}</button>)}
+        </div>
+        {rows.length === 0 ? <p className="ad-muted">{tier === "none" ? "Todos os produtos do catálogo tiveram venda neste período." : "Nenhuma venda no período."}</p>
+          : tier === "none" ? (
+            <ul className="sv-unsold">{rows.map((r) => <li key={r.key}>{r.name}{!r.active && <span className="ad-pill">inativo</span>}</li>)}</ul>
+          ) : <RankTable rows={rows} showTier />}
+      </Card>
+    </>
+  );
+}
+
+function Annual({ orders, prods, years }) {
+  const [y, setY] = useState(years[0]);
+  const a = annual(orders, y, prods);
+  const cmp = yearComparison(orders);
+  const mName = (m) => (m ? `${MONTHS[m.m - 1]} (${brl(m.revenue)})` : NA);
+  return (
+    <>
+      <div className="sv-period"><span className="ad-label">Ano</span>
+        <select className="ad-input" value={y} onChange={(e) => setY(+e.target.value)}>{years.map((x) => <option key={x}>{x}</option>)}</select>
+      </div>
+      <Card title={`Fechamento anual de ${y}`}>
+        {a.placed === 0 ? <p className="ad-muted">Nenhum pedido registrado em {y}. Os indicadores aparecem quando houver dados.</p> : (
+          <div className="sv-kpis">
+            <Kpi strong label="Faturamento dos pedidos válidos" value={brl(a.revenue)} />
+            <Kpi label="Pedidos realizados" value={a.placed} />
+            <Kpi label="Concluídos (finalizados + entregues)" value={a.done} />
+            <Kpi label="Entregues" value={a.delivered} />
+            <Kpi label="Cancelados" value={a.canceled} />
+            <Kpi label="Média de faturamento mensal" value={a.monthlyAvg == null ? NA : brl(a.monthlyAvg)} hint={a.elapsed ? `Sobre ${a.elapsed} ${a.elapsed > 1 ? "meses" : "mês"}${a.elapsed < 12 ? " decorridos" : ""}` : undefined} />
+            <Kpi label="Melhor mês" value={mName(a.best)} />
+            <Kpi label="Mês com menor faturamento" value={mName(a.worst)} />
+            <Kpi label="Produto mais vendido" value={a.topProduct ? `${a.topProduct.name} (${a.topProduct.units} un.)` : NA} />
+          </div>
+        )}
+        {a.placed > 0 && <RevenueNote />}
+      </Card>
+      <Card title="Comparação entre os meses"><MonthChart rows={a.months} /></Card>
+      <Card title={`Ranking de produtos de ${y}`}>{a.ranking.sold.length ? <RankTable rows={a.ranking.sold} showTier /> : <p className="ad-muted">Sem vendas no ano.</p>}</Card>
+      <Card title="Crescimento ano a ano" desc="Comparação do faturamento de cada ano com o anterior.">
+        <div className="sv-table-wrap"><table className="sv-table">
+          <thead><tr><th>Ano</th><th className="r">Faturamento</th><th className="r">Pedidos válidos</th><th className="r">Cancelados</th><th className="r">Valor médio</th><th className="r">Variação</th></tr></thead>
+          <tbody>{cmp.map((r) => <tr key={r.y}><td>{r.y}</td><td className="r">{brl(r.revenue)}</td><td className="r">{r.valid}</td><td className="r">{r.canceled}</td><td className="r">{r.avg == null ? "—" : brl(r.avg)}</td><td className="r">{r.growth == null ? <span className="ad-muted">sem base</span> : pct(r.growth)}</td></tr>)}</tbody>
+        </table></div>
+      </Card>
+    </>
+  );
+}
+
+/* ---------------- histórico de pedidos ---------------- */
+function OrderHistory({ orders, period, prods, setToast, onReceipt, replace }) {
+  const [f, setF] = useState({ text: "", status: "", source: "" });
+  const [open, setOpen] = useState(null);
+  const [edit, setEdit] = useState(null); // pedido manual (novo ou existente)
+  const [hist, setHist] = useState({});
+  const t = norm(f.text);
+  const shown = orders.filter((o) => (!t || norm(o.customer).includes(t) || String(o.number ?? "") === t.replace(/^#?0*/, "") || orderCode(o.number).includes(t))
+    && (!f.status || o.status === f.status) && (!f.source || (o.source || "site") === f.source));
+  const s = summary(shown);
+
+  async function setStatus(o, status) {
+    const { data, error } = await supabase.from("orders").update({ status }).eq("id", o.id).select().single();
+    if (error) return setToast(error.message);
+    replace(data); setHist((h) => ({ ...h, [o.id]: undefined })); setToast(`Pedido ${orderCode(o.number)}: ${STATUS_LABEL[status]}`);
+  }
+  async function loadHist(o) {
+    if (hist[o.id]) return setHist({ ...hist, [o.id]: undefined });
+    const { data } = await supabase.from("order_events").select("*").eq("order_id", o.id).order("at");
+    setHist({ ...hist, [o.id]: data || [] });
+  }
+
+  if (edit) return <ManualOrder initial={edit} prods={prods} setToast={setToast} onClose={() => setEdit(null)} onSaved={(row) => { replace(row); setEdit(null); setOpen(row.id); }} />;
+
+  return (
+    <Card title={`Histórico de pedidos — ${periodLabel(period)}`} desc="Pedidos do site entram automaticamente. Pedidos fechados pelo WhatsApp podem ser cadastrados aqui para entrarem nas estatísticas."
+      aside={<button className="ad-btn" onClick={() => setEdit({})}>+ Pedido manual</button>}>
+      <div className="sv-filterbar">
+        <input className="ad-input grow" placeholder="Nome do cliente ou número do pedido" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+        <select className="ad-input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} aria-label="Situação"><option value="">Todas as situações</option>{STATUSES.map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select>
+        <select className="ad-input" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} aria-label="Origem"><option value="">Site e manual</option><option value="site">Site</option><option value="manual">Manual</option></select>
+      </div>
+      <p className="ad-muted">{shown.length} pedido(s) · faturamento {brl(s.revenue)} · {s.canceled} cancelado(s)</p>
+      {shown.length === 0 ? <p className="ad-muted">Nenhum pedido encontrado.</p> : (
+        <ul className="ad-orders">
+          {shown.map((o) => (
+            <li key={o.id} className={`st-${o.status}`}>
+              <button className="ad-order-head sv-ohead" onClick={() => setOpen(open === o.id ? null : o.id)}>
+                <span className="sv-code">{orderCode(o.number)}</span>
+                <span className={`ad-st st-${o.status}`}>{STATUS_LABEL[o.status]}</span>
+                <strong>{o.customer}</strong>
+                <span className="ad-muted">{fmtDate(o.created_at)} · {(o.source || "site") === "manual" ? "Manual" : "Site"} · {(o.items || []).map((it) => `${it.qty}× ${it.name}`).join(", ")}</span>
+                <b>{brl(o.total)}</b>
+              </button>
+              {open === o.id && (
+                <div className="ad-order-body">
+                  <ul className="sv-olist">{(o.items || []).map((it, i) => <li key={i}><span>{it.qty}× {it.name}</span><span>{brl((Number(it.price) || 0) * (Number(it.qty) || 0))}</span></li>)}</ul>
+                  {o.phone && <p className="ad-muted">WhatsApp: {formatPhone(o.phone)}</p>}
+                  {o.notes && <p className="ad-muted">Anotações: {o.notes}</p>}
+                  <div className="ad-row">
+                    <label className="sv-mini"><span>Situação</span>
+                      <select className="ad-input" value={o.status} onChange={(e) => setStatus(o, e.target.value)}>{STATUSES.map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select>
+                    </label>
+                    <button className="ad-btn" onClick={() => onReceipt(o)}>Gerar recibo</button>
+                    {o.source === "manual" && <button className="ad-btn ghost" onClick={() => setEdit(o)}>Editar pedido</button>}
+                    <button className="ad-btn ghost" onClick={() => loadHist(o)}>{hist[o.id] ? "Ocultar histórico" : "Histórico"}</button>
+                  </div>
+                  {hist[o.id] && (
+                    <ul className="sv-hist">{hist[o.id].length === 0 ? <li className="ad-muted">Sem registros (pedido anterior à atualização).</li> : hist[o.id].map((h) => (
+                      <li key={h.id}><span className="ad-muted">{new Date(h.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>{" "}
+                        {h.kind === "criado" ? "Pedido registrado" : h.kind === "status" ? `Situação: ${STATUS_LABEL[h.old_status] || h.old_status} → ${STATUS_LABEL[h.new_status] || h.new_status}` : `Editado: ${Object.keys(h.changes || {}).join(", ")}`}</li>
+                    ))}</ul>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+const blankLine = () => ({ id: "", name: "", qty: "1", price: "" });
+function ManualOrder({ initial, prods, setToast, onClose, onSaved }) {
+  const isNew = !initial.id;
+  const [d, setD] = useState(() => ({
+    customer: initial.customer || "", phone: formatPhone(initial.phone || ""), date: initial.created_at ? localDate(initial.created_at) : todayLocal(),
+    status: initial.status || "aprovado", notes: initial.notes || "", payment: initial.payment || "", delivery: initial.delivery || "",
+    items: initial.items?.length ? initial.items.map((it) => ({ id: it.id || "", name: it.name, qty: String(it.qty), price: moneyInput(it.price) })) : [blankLine()],
+  }));
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const total = round2(d.items.reduce((a, it) => a + parseMoney(it.qty) * parseMoney(it.price), 0));
+  const setItem = (i, patch) => setD({ ...d, items: d.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+  const catalog = [...prods].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+
+  async function save() {
+    setError("");
+    const items = d.items.filter((it) => it.name.trim()).map((it) => {
+      const qty = Math.max(0, parseMoney(it.qty));
+      return { id: it.id || null, name: it.name.trim(), qty, price: round2(parseMoney(it.price)), lines: [], label: `${qty} unidade${qty === 1 ? "" : "s"}` };
+    });
+    if (d.customer.trim().length < 3) return setError("Informe o nome do cliente (mínimo 3 letras).");
+    if (!items.length) return setError("Adicione pelo menos um produto.");
+    if (items.some((it) => it.qty <= 0)) return setError("A quantidade precisa ser maior que zero.");
+    const digits = d.phone.replace(/\D/g, "");
+    const row = {
+      customer: d.customer.trim(), phone: digits ? (digits.length <= 11 ? "55" + digits : digits) : "", items, total: round2(items.reduce((a, it) => a + it.qty * it.price, 0)),
+      status: d.status, notes: d.notes.trim(), payment: d.payment.trim(), delivery: d.delivery.trim(), created_at: localNoonISO(d.date),
+    };
+    setBusy(true);
+    const res = isNew
+      ? await supabase.from("orders").insert({ ...row, source: "manual", message: "Pedido cadastrado manualmente no painel." }).select().single()
+      : await supabase.from("orders").update(row).eq("id", initial.id).select().single();
+    setBusy(false);
+    if (res.error) return setError("Não foi possível salvar: " + res.error.message);
+    setToast(isNew ? `Pedido ${orderCode(res.data.number)} cadastrado` : "Pedido atualizado"); onSaved(res.data);
+  }
+
+  return (
+    <Card title={isNew ? "Novo pedido manual" : `Editar pedido ${orderCode(initial.number)}`} desc="Para pedidos fechados pelo WhatsApp ou pessoalmente. Entra no histórico e nas estatísticas como origem “manual”."
+      aside={<button className="ad-btn ghost sm" onClick={onClose}>Fechar</button>}>
+      <div className="ad-grid2">
+        <Field label="Nome do cliente"><input value={d.customer} maxLength={120} onChange={(e) => setD({ ...d, customer: e.target.value })} /></Field>
+        <Field label="WhatsApp / telefone"><input inputMode="tel" value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} onBlur={(e) => setD({ ...d, phone: formatPhone(e.target.value) })} placeholder="(41) 99999-9999" /></Field>
+        <Field label="Data do pedido"><input type="date" value={d.date} max={todayLocal()} onChange={(e) => setD({ ...d, date: e.target.value })} /></Field>
+        <Field label="Situação"><select value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })}>{STATUSES.map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></Field>
+        <Field label="Pagamento (opcional)"><input value={d.payment} onChange={(e) => setD({ ...d, payment: e.target.value })} placeholder="Pix, dinheiro…" /></Field>
+        <Field label="Recebimento (opcional)"><input value={d.delivery} onChange={(e) => setD({ ...d, delivery: e.target.value })} placeholder="Retirada, entrega…" /></Field>
+      </div>
+      <div className="sv-items mo">
+        <div className="sv-item head"><span>Produto</span><span>Qtd</span><span>Valor unit. (R$)</span><span>Subtotal</span><span /></div>
+        {d.items.map((it, i) => (
+          <div className="sv-item" key={i}>
+            <div className="sv-prodpick">
+              <select className="ad-input" value={it.id} onChange={(e) => { const p = prods.find((x) => x.id === e.target.value); setItem(i, p ? { id: p.id, name: p.name, price: moneyInput(p.promo_price != null && p.promo_price !== "" && Number(p.promo_price) < Number(p.price) ? p.promo_price : p.price) } : { id: "" }); }} aria-label="Produto do catálogo">
+                <option value="">Outro (digitar)</option>{catalog.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <input className="ad-input" value={it.name} placeholder="Nome do produto" onChange={(e) => setItem(i, { name: e.target.value })} />
+            </div>
+            <input className="ad-input" inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} aria-label="Quantidade" />
+            <input className="ad-input" inputMode="decimal" value={it.price} placeholder="0,00" onChange={(e) => setItem(i, { price: e.target.value })} onBlur={(e) => setItem(i, { price: moneyInput(parseMoney(e.target.value)) })} aria-label="Valor unitário" />
+            <span className="sv-sub">{brl(parseMoney(it.qty) * parseMoney(it.price))}</span>
+            <button className="ad-icon danger" title="Remover" onClick={() => setD({ ...d, items: d.items.length > 1 ? d.items.filter((_, j) => j !== i) : [blankLine()] })}>✕</button>
+          </div>
+        ))}
+      </div>
+      <button className="ad-link" onClick={() => setD({ ...d, items: [...d.items, blankLine()] })}>+ Adicionar produto</button>
+      <Field label="Anotações internas (opcional)"><textarea rows={2} value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} /></Field>
+      <div className="sv-totalline"><span>Total do pedido</span><b>{brl(total)}</b></div>
+      {error && <p className="ad-err" role="alert">{error}</p>}
+      <div className="ad-row end"><button className="ad-btn ghost" onClick={onClose} disabled={busy}>Cancelar</button><button className="ad-btn" onClick={save} disabled={busy}>{busy ? "Salvando…" : isNew ? "Cadastrar pedido" : "Salvar alterações"}</button></div>
+    </Card>
+  );
+}
+
+/* ---------------- pesquisas ---------------- */
+function Searches({ period, prods, orders }) {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    Promise.all([
+      supabase.from("search_logs").select("term,results,created_at").order("created_at", { ascending: false }).limit(20000),
+      supabase.from("product_views").select("product_id,created_at").order("created_at", { ascending: false }).limit(50000),
+    ]).then(([a, b]) => setData({ logs: a.data || [], views: b.data || [], err: a.error?.message || b.error?.message }));
+  }, []);
+  const st = useMemo(() => {
+    if (!data) return null;
+    const logs = data.logs.filter((l) => inPeriod(l.created_at, period));
+    const views = data.views.filter((v) => inPeriod(v.created_at, period));
+    return searchStats(logs, views, prods, productRanking(orders, prods));
+  }, [data, period, prods, orders]);
+  if (!data) return <p className="ad-muted">Carregando pesquisas…</p>;
+  if (data.err) return <p className="ad-alert">Não foi possível carregar as pesquisas: {data.err}. Confira se a migração <b>migration_recibos_gestao.sql</b> foi executada.</p>;
+  const List = ({ rows, render, empty }) => rows.length ? <ol className="sv-rank">{rows.slice(0, 15).map(render)}</ol> : <p className="ad-muted">{empty}</p>;
+  return (
+    <>
+      <p className="ad-note" style={{ marginBottom: "1rem" }}>As buscas e visualizações são registradas de forma anônima (sem nome, IP ou identificação do visitante), desde a data desta atualização. Período: {periodLabel(period)} · {st.totalSearches} busca(s) · {st.totalViews} visualização(ões).</p>
+      <div className="sv-grid2">
+        <Card title="Termos mais pesquisados">
+          <List rows={st.topTerms} empty="Nenhuma busca registrada no período." render={(t) => <li key={t.term}><span>{t.term}</span><b>{t.count}×</b>{t.zero > 0 && <em>{t.zero} sem resultado</em>}</li>} />
+        </Card>
+        <Card title="Buscas sem resultado" desc="O que as pessoas procuram e o catálogo ainda não tem.">
+          <List rows={st.notFound} empty="Nenhuma busca sem resultado." render={(t) => <li key={t.term}><span>{t.term}</span><b>{t.zero}×</b></li>} />
+        </Card>
+        <Card title="Produtos mais procurados" desc="Produtos cujo nome corresponde aos termos buscados.">
+          <List rows={st.mostSearched} empty="Sem dados no período." render={(p) => <li key={p.id}><span>{p.name}</span><b>{p.searched}</b></li>} />
+        </Card>
+        <Card title="Produtos mais visualizados">
+          <List rows={st.mostViewed} empty="Sem visualizações registradas no período." render={(p) => <li key={p.id}><span>{p.name}</span><b>{p.views}</b></li>} />
+        </Card>
+      </div>
+      <Card title="Despertam interesse, mas não venderam" desc="Foram buscados ou visualizados no período e não aparecem em nenhum pedido válido do mesmo período.">
+        <List rows={st.interestNoSales} empty="Nenhum produto nessa situação." render={(p) => <li key={p.id}><span>{p.name}</span><b>{p.views} visualização(ões) · {p.searched} busca(s)</b></li>} />
+      </Card>
+    </>
+  );
+}
