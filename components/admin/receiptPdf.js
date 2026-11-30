@@ -45,22 +45,33 @@ function loadImg(src) {
     im.src = src;
   });
 }
-// logotipo recortado em círculo, na resolução original (até 2400 px), PNG sem perda
-async function circleLogo(src) {
+/* Selo do logotipo pronto e SEM transparência: quadrado com o fundo da faixa, o anel, o círculo
+   claro e o logotipo recortado em círculo. Uma imagem com borda transparente aparece com um fio
+   cinza no contorno em alguns leitores de PDF (ex.: Adobe); opaca, isso não acontece.
+   Medidas em px da tela: anel r=82, círculo claro r=79, logotipo r=70. */
+async function logoBadge(src, { band, ring, disc }) {
   const im = await loadImg(src);
-  const n = Math.min(2400, Math.max(600, Math.min(im.naturalWidth, im.naturalHeight)));
+  const R = 82, IN = 70;
+  const n = Math.round(Math.min(2400, Math.max(900, Math.min(im.naturalWidth, im.naturalHeight) * (R / IN))));
+  const k = n / (2 * R), cx = n / 2;
   const c = document.createElement("canvas"); c.width = c.height = n;
   const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
-  g.beginPath(); g.arc(n / 2, n / 2, n / 2, 0, Math.PI * 2); g.clip();
-  const s = Math.max(n / im.naturalWidth, n / im.naturalHeight); // object-fit: cover
+  const circle = (r, color) => { g.fillStyle = color; g.beginPath(); g.arc(cx, cx, r * k, 0, Math.PI * 2); g.fill(); };
+  g.fillStyle = band; g.fillRect(0, 0, n, n);
+  circle(R, ring); circle(79, disc);
+  g.save(); g.beginPath(); g.arc(cx, cx, IN * k, 0, Math.PI * 2); g.clip();
+  const d = 2 * IN * k, s = Math.max(d / im.naturalWidth, d / im.naturalHeight); // object-fit: cover
   const w = im.naturalWidth * s, h = im.naturalHeight * s;
-  g.drawImage(im, (n - w) / 2, (n - h) / 2, w, h);
+  g.drawImage(im, cx - w / 2, cx - h / 2, w, h);
+  g.restore();
   return c.toDataURL("image/png");
 }
+// ícones sobre fundo branco (o papel), sem transparência — mesmo motivo do selo do logotipo
 async function svgPng(svgSrc, size = 384) {
   const im = await loadImg(svgSrc);
   const c = document.createElement("canvas"); c.width = c.height = size;
-  c.getContext("2d").drawImage(im, 0, 0, size, size);
+  const g = c.getContext("2d"); g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, size, size);
+  g.drawImage(im, 0, 0, size, size);
   return c.toDataURL("image/png");
 }
 
@@ -129,7 +140,7 @@ export async function buildVectorPdf(o) {
   };
 
   /* imagens */
-  const logoPng = o.logo ? await circleLogo(o.logo).catch(() => null) : null;
+  const logoPng = o.logo ? await logoBadge(o.logo, { band: G, ring: mix(BG, G, 0.55), disc: BG }).catch(() => null) : null;
   const iconPng = {};
   for (const k of ["whatsapp", "instagram"]) iconPng[k] = await svgPng(icons[k]);
   const icon = (k, x, y, size = 22) => doc.addImage(iconPng[k], "PNG", p(x), p(y), p(size), p(size), `ico-${k}`, "SLOW");
@@ -221,9 +232,7 @@ export async function buildVectorPdf(o) {
       text("RECIBO", x0, cy, { cs });
       if (logoPng) {
         const lx = x0 + tW + 48 + 79;
-        doc.setFillColor(mix(BG, G, 0.55)); doc.circle(p(lx), p(cy), p(82), "F");
-        doc.setFillColor(BG); doc.circle(p(lx), p(cy), p(79), "F");
-        doc.addImage(logoPng, "PNG", p(lx - 70), p(cy - 70), p(140), p(140), "logo", "SLOW");
+        doc.addImage(logoPng, "PNG", p(lx - 82), p(cy - 82), p(164), p(164), "logo", "SLOW");
       }
       // cliente
       let ly = 264;
