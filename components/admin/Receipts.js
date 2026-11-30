@@ -147,7 +147,7 @@ export default function Receipts({ settings, setToast, intent, clearIntent }) {
 function ReceiptConfig({ cfg, onSave }) {
   const [d, setD] = useState({ signature: cfg.signature || "", company: { ...COMPANY, ...(cfg.company || {}) } });
   const set = (k, v) => setD({ ...d, company: { ...d.company, [k]: v } });
-  const F = [["name", "Nome da empresa"], ["slogan", "Slogan"], ["owner", "Responsável"], ["address", "Endereço"], ["cep", "CEP"], ["whatsapp", "WhatsApp"], ["instagram", "Instagram"]];
+  const F = [["name", "Nome da empresa"], ["slogan", "Slogan"], ["owner", "Responsável"], ["address", "Endereço"], ["whatsapp", "WhatsApp"], ["instagram", "Instagram"]];
   return (
     <>
       <div className="ad-grid2">{F.map(([k, l]) => <Field key={k} label={l}><input value={d.company[k] || ""} onChange={(e) => set(k, e.target.value)} /></Field>)}</div>

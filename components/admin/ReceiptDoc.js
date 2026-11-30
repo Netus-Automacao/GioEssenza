@@ -7,7 +7,7 @@ import { fmtDate, orderCode, parseMoney } from "@/lib/sales";
 // Folha A4 em pixels CSS (96 dpi): 210 × 297 mm
 export const PAGE_W = 794;
 export const PAGE_H = 1123;
-const BOTTOM = 96; // faixa inferior + aviso + número da página (margem reservada no rodapé)
+const BOTTOM = 76; // faixa verde inferior + número da página (margem reservada no rodapé)
 
 export const COMPANY = {
   name: "Gio Essenza",
@@ -36,7 +36,7 @@ function Header({ r, logo, first, colors }) {
   if (!first) {
     return (
       <div className="rc-head-cont">
-        <span>Recibo de pedido · Nº {r.number || "—"}</span><span>{r.customer} · continuação</span>
+        <span>Recibo · Nº {r.number || "—"}</span><span>{r.customer} · continuação</span>
       </div>
     );
   }
@@ -44,12 +44,12 @@ function Header({ r, logo, first, colors }) {
     <>
       <div className="rc-band">
         <div className="rc-scallops">{Array.from({ length: 19 }).map((_, i) => <i key={i} />)}</div>
-        <h1 className="rc-band-title">RECIBO DE PEDIDO</h1>
+        <h1 className="rc-band-title">RECIBO</h1>
         {logo && <div className="rc-logo"><img src={logo} alt="" crossOrigin="anonymous" /></div>}
       </div>
       <div className="rc-info">
         <div>
-          <span className="rc-label">Identificação do cliente</span>
+          <span className="rc-label">Cliente</span>
           <strong className="rc-client">{r.customer || "—"}</strong>
           {r.phone?.trim() && <span className="rc-line rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{r.phone}</span>}
         </div>
@@ -93,7 +93,6 @@ function Tail({ r, company, colors }) {
         <div className="rc-company">
           <p className="rc-nowrap"><b>{brandLine}</b></p>
           {c.address && <p>{splitCity(c.address)}</p>}
-          {c.cep && <p>CEP: {c.cep}</p>}
           {c.whatsapp && <p className="rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{c.whatsapp}</p>}
           {c.instagram && <p className="rc-ico-line"><RoundIcon type="instagram" colors={colors} />{handle(c.instagram)}</p>}
         </div>
@@ -114,7 +113,7 @@ function Page({ children, r, idx, total }) {
       {children}
       {r.status === "cancelado" && <div className="rc-void">CANCELADO</div>}
       <div className="rc-bottom">
-        <p>Recibo comercial emitido por {COMPANY.name}. Este documento não substitui nota fiscal.{total > 1 ? `  ·  Página ${idx + 1} de ${total}` : ""}</p>
+        {total > 1 && <p>Página {idx + 1} de {total}</p>}
         <div />
       </div>
     </section>
