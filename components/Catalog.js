@@ -169,7 +169,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
             <h3>{c.name}</h3>
             {c.items.length > 3 && <button className="link-btn" onClick={() => choose(c.id)}>Ver tudo ({c.items.length})</button>}
           </div>
-          <Grid items={c.items.slice(0, 3)} preview={preview} compact />
+          <Grid items={c.items.slice(0, 6)} preview={preview} compact />
         </section>
       ))}
       {loose.length > 0 && (
