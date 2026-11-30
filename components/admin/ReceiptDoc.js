@@ -7,6 +7,7 @@ import { fmtDate, orderCode, parseMoney } from "@/lib/sales";
 // Folha A4 em pixels CSS (96 dpi): 210 × 297 mm
 export const PAGE_W = 794;
 export const PAGE_H = 1123;
+const SCALLOPS = 18; // ondinhas do banner: 18 × (794 ÷ 18 px) preenchem a largura exata, simétricas nas duas pontas
 const BOTTOM = 76; // faixa verde inferior + número da página (margem reservada no rodapé)
 
 export const COMPANY = {
@@ -43,7 +44,7 @@ function Header({ r, logo, first, colors }) {
   return (
     <>
       <div className="rc-band">
-        <div className="rc-scallops">{Array.from({ length: 19 }).map((_, i) => <i key={i} />)}</div>
+        <div className="rc-scallops">{Array.from({ length: SCALLOPS }).map((_, i) => <i key={i} />)}</div>
         <h1 className="rc-band-title">RECIBO</h1>
         {logo && <div className="rc-logo"><img src={logo} alt="" crossOrigin="anonymous" /></div>}
       </div>
