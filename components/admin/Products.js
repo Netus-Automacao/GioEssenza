@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadVideo, supabase, uploadImage } from "@/lib/supabase";
 import { brl, hasPromo, saleBadge, DEFAULT_IMPORTANT } from "@/lib/data";
 import ProductView from "@/components/ProductView";
@@ -301,6 +301,21 @@ function CustomFields({ value, onChange, isKit }) {
 }
 
 /* ---------------- Formulário ---------------- */
+// liga o produto a um grupo de "Miolos disponíveis": o cliente escolhe o miolo antes de pôr no carrinho
+function MioloLink({ value, onChange }) {
+  const [prods, setProds] = useState(null);
+  useEffect(() => { supabase.from("miolos").select("product").then(({ data }) => setProds([...new Set((data || []).map((x) => x.product).filter(Boolean))])); }, []);
+  if (prods === null || (!prods.length && !value)) return null;
+  return (
+    <Field label="Escolha de miolo pelo cliente" hint="Se escolher um grupo, o cliente folheia os miolos dele na página do produto e escolhe um (obrigatório). O miolo escolhido vai no pedido do WhatsApp.">
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Não pedir miolo</option>
+        {[...new Set([...prods, value].filter(Boolean))].map((x) => <option key={x} value={x}>Miolos de: {x}</option>)}
+      </select>
+    </Field>
+  );
+}
+
 function Editor({ initial, cats, settings, onClose, onSaved }) {
   const initSpecs = { ...EMPTY_SPECS, ...(initial.specs || {}) };
   if (!(initSpecs.materiais || []).length && initSpecs.principal && Object.values(initSpecs.principal).some((v) => String(v || "").trim())) {
@@ -368,6 +383,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
           </select>
         </Field>
         <Field label="Descrição"><textarea rows={5} value={p.description} onChange={(e) => set({ description: e.target.value })} /></Field>
+        <MioloLink value={p.specs.miolo_cat || ""} onChange={(v) => set({ specs: { ...p.specs, miolo_cat: v } })} />
         <Field label="Prazo de confecção" hint="Ex.: 7 a 10 dias úteis após a confirmação. No site aparece junto o aviso: “É necessário verificar a disponibilidade da agenda da semana.”">
           <input value={p.specs.prazo || ""} maxLength={120} onChange={(e) => set({ specs: { ...p.specs, prazo: e.target.value } })} />
         </Field>

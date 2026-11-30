@@ -138,12 +138,14 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   ].filter(Boolean);
 
   const artsOn = !!s.arts?.enabled;
-  const chips = (cats.length > 1 || artsOn) && (
+  const miolosOn = !!s.miolos?.enabled;
+  const chips = (cats.length > 1 || artsOn || miolosOn) && (
     <nav className="chips" aria-label="Categorias">
       <button className={!cat ? "on" : ""} onClick={() => choose(null)}>Início</button>
       {cats.map((c) => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => choose(c.id)}>{c.name}</button>)}
       <button className={cat === "all" ? "on" : ""} onClick={() => choose("all")}>Todos</button>
       {artsOn && <button onClick={() => { if (!preview) window.location.href = "/artes"; }}>{s.arts.title || "Artes disponíveis"}</button>}
+      {miolosOn && <button onClick={() => { if (!preview) window.location.href = "/miolos"; }}>{s.miolos.title || "Miolos disponíveis"}</button>}
     </nav>
   );
 

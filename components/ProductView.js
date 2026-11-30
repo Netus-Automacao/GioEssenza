@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import MioloViewer from "./MioloViewer";
 import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE } from "@/lib/data";
 import { addToCart } from "@/lib/cart";
 import CartButton from "./CartButton";
@@ -28,6 +30,15 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [qty, setQty] = useState(1);
   const [err, setErr] = useState("");
   const [added, setAdded] = useState(false);
+  const mioloCat = p.specs?.miolo_cat || "";
+  const [miolos, setMiolos] = useState([]);
+  const [miolo, setMiolo] = useState(null);
+  const [mView, setMView] = useState(null);
+  useEffect(() => {
+    if (!mioloCat) return;
+    supabase.from("miolos").select("id,product,subtype,name,description,pages").eq("product", mioloCat).eq("published", true)
+      .order("subtype").order("position").order("created_at").then(({ data }) => setMiolos(data || []));
+  }, [mioloCat]);
 
   const price = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
   const max = maxQty(p, sel);
@@ -59,6 +70,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       if (!fields[fi].required) continue;
       for (let u = 0; u < units(fi); u++) if (!String(cf[`${fi}-${u}`] || "").trim()) return setErr(`Preencha “${fields[fi].label}”${units(fi) > 1 ? ` da unidade ${u + 1}` : ""}.`);
     }
+    if (miolos.length && !miolo) return setErr("Escolha o miolo.");
     if (max != null && qty > max) return setErr(`Só há ${max} disponível(is).`);
 
     const lines = [];
@@ -76,6 +88,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       if (n === 1) lines.push(`${f.label}: ${vals[0]}${isKit ? " (igual para todo o kit)" : ""}`);
       else vals.forEach((v, u) => v && lines.push(`${f.label} — unidade ${u + 1}: ${v}`));
     });
+    if (miolo) lines.push(`Miolo: ${[miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
     const key = JSON.stringify([p.id, lines]);
     addToCart({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price, lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "" });
     setAdded(true); setErr("");
@@ -128,6 +141,28 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           </div>
           {!available && <p className="unavail">Produto indisponível no momento.</p>}
 
+          {miolos.length > 0 && (
+            <fieldset className="pick">
+              <legend>Miolo</legend>
+              <p className="hint">Toque em “Folhear” para ver as páginas por dentro e depois escolha o seu.</p>
+              <div className="mi-pick">
+                {miolos.map((m) => (
+                  <div key={m.id} className={`mi-opt${miolo?.id === m.id ? " on" : ""}`}>
+                    <button className="mi-opt-cover" onClick={() => setMView(m)} aria-label={`Folhear ${m.name}`}>{m.pages?.[0] ? <img src={m.pages[0].thumb} alt="" draggable={false} /> : "📄"}</button>
+                    <div>
+                      {m.subtype && <small>{m.subtype}</small>}
+                      <strong>{m.name}</strong>
+                      <div className="mi-opt-btns">
+                        <button className="link-btn" onClick={() => setMView(m)}>Folhear</button>
+                        <button className={`mi-choose${miolo?.id === m.id ? " on" : ""}`} onClick={() => { setMiolo(m); setErr(""); setAdded(false); }}>{miolo?.id === m.id ? "✓ Escolhido" : "Escolher"}</button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {mView && <MioloViewer miolo={mView} onClose={() => setMView(null)} onChoose={(m) => { setMiolo(m); setMView(null); setErr(""); setAdded(false); }} />}
           {kits.length > 1 && (
             <fieldset className="pick">
               <legend>Quantidade do kit</legend>
