@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
-import { Card, Field, ImagePicker } from "./ui";
+import { Card, Field } from "./ui";
 import ReceiptDocument, { COMPANY, PAGE_W, buildReceiptPdf } from "./ReceiptDoc";
 import {
   fmtDate, todayLocal, localDate, parseMoney, moneyInput, lineSubtotal, sumItems, round2, formatPhone, waNumber,
@@ -78,7 +78,7 @@ export default function Receipts({ settings, setToast, intent, clearIntent }) {
     return (<><h1 className="ad-h1">Recibos</h1><p className="ad-alert">As tabelas de recibos ainda não foram criadas. Rode o arquivo <b>supabase/migration_recibos_gestao.sql</b> no SQL Editor do Supabase e recarregue esta página.</p></>);
   }
 
-  const docProps = { logo: settings.logo, signature: cfg.signature, company: cfg.company, brand: settings };
+  const docProps = { logo: settings.logo, company: cfg.company, brand: settings };
 
   if (mode === "pick") return <PickOrder onBack={() => setMode("list")} onPick={newFromOrder} receipts={list} />;
   if (mode === "edit" && form) {
@@ -108,7 +108,7 @@ export default function Receipts({ settings, setToast, intent, clearIntent }) {
       </div>
       <p className="ad-note" style={{ marginBottom: "1rem" }}>Recibo comercial da loja para acompanhar o pedido. Não é nota fiscal. Emitir um recibo não cria uma nova venda nem altera o pedido.</p>
 
-      <Card title="Dados do recibo e assinatura" desc="Assinatura fixa e dados da empresa que aparecem no rodapé de todos os recibos."
+      <Card title="Dados do recibo" desc="Dados da empresa que aparecem no rodapé de todos os recibos. O campo de assinatura fica em branco para assinar à mão."
         aside={<button className="ad-btn ghost sm" onClick={() => setShowCfg(!showCfg)}>{showCfg ? "Fechar" : "Configurar"}</button>}>
         {showCfg && <ReceiptConfig cfg={cfg} onSave={saveCfg} />}
       </Card>
@@ -150,9 +150,6 @@ function ReceiptConfig({ cfg, onSave }) {
   const F = [["name", "Nome da empresa"], ["slogan", "Slogan"], ["owner", "Responsável"], ["address", "Endereço"], ["cep", "CEP"], ["whatsapp", "WhatsApp"], ["instagram", "Instagram"]];
   return (
     <>
-      <Field label="Imagem da assinatura (opcional)" hint="Use a foto ou o escaneamento da sua assinatura real, de preferência PNG com fundo transparente. Sem imagem, o recibo mostra seu nome em letra cursiva.">
-        <ImagePicker value={d.signature} onChange={(v) => setD({ ...d, signature: v })} label="Enviar assinatura" />
-      </Field>
       <div className="ad-grid2">{F.map(([k, l]) => <Field key={k} label={l}><input value={d.company[k] || ""} onChange={(e) => set(k, e.target.value)} /></Field>)}</div>
       <div className="ad-row end"><button className="ad-btn" onClick={() => onSave(d)}>Salvar dados do recibo</button></div>
     </>

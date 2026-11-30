@@ -49,6 +49,6 @@ Rode **uma vez** `supabase/migration_recibos_gestao.sql` no SQL Editor (pode rod
 - Em `orders`: `number` (nº do pedido), `source` (`site`/`manual`), `client_ref` (impede o mesmo envio do carrinho virar dois pedidos), `updated_at`, e `order_events` (histórico de situação e edições).
 - `search_logs` e `product_views` — buscas e visualizações do catálogo, anônimas (sem nome, IP ou identificação).
 - `admins` + função `is_admin()` — pedidos, recibos e relatórios só abrem para quem está nessa lista. As contas que já existem entram automaticamente. **Se criar outra conta de administradora**, adicione no SQL Editor: `insert into admins (user_id) select id from auth.users where email = 'email@exemplo.com';`
-- `admin_settings` — assinatura e dados do rodapé do recibo (não ficam públicos).
+- `admin_settings` — dados do rodapé do recibo (não ficam públicos).
 
 O faturamento da Gestão de vendas é a soma dos pedidos não cancelados. O site não registra pagamentos, então esse valor não é o valor recebido.

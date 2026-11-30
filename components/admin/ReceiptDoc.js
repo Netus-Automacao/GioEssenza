@@ -7,27 +7,32 @@ import { fmtDate, orderCode, parseMoney } from "@/lib/sales";
 // Folha A4 em pixels CSS (96 dpi): 210 × 297 mm
 export const PAGE_W = 794;
 export const PAGE_H = 1123;
-const BOTTOM = 70; // faixa inferior + aviso + número da página
+const BOTTOM = 96; // faixa inferior + aviso + número da página (margem reservada no rodapé)
 
 export const COMPANY = {
   name: "Gio Essenza",
   slogan: "Papelaria com Significado",
   owner: "Giovana Bonemberger Moreira",
-  address: "Rua João Ubaldo Ribeiro, 1177, Fazenda Rio Grande – PR",
+  address: "Rua João Ubaldo Ribeiro, 1177, Jardim Veneza, Fazenda Rio Grande – PR",
   cep: "83825-293",
   whatsapp: "(41) 98715-2125",
-  instagram: "@gio.gio.essenza",
+  instagram: "@gio.essenza",
 };
 
-const SIG_FONT = "https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap";
-function useSignatureFont() {
-  useEffect(() => {
-    if (document.querySelector(`link[href="${SIG_FONT}"]`)) return;
-    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = SIG_FONT; document.head.appendChild(l);
-  }, []);
+/* ícones redondos como imagem SVG com cores fixas: o html2canvas (PDF) posiciona <img> com
+   precisão, mas desalinha SVG embutido e não resolve currentColor/variáveis CSS */
+const GLYPH = {
+  whatsapp: (fg) => `<path fill="${fg}" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7c.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3Z"/>`,
+  instagram: (fg) => `<g fill="none" stroke="${fg}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="17.5" cy="6.5" r="1.2" fill="${fg}"/>`,
+};
+const iconSrc = (type, bg, fg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${bg}"/><g transform="translate(5.5 5.5) scale(0.5417)">${GLYPH[type](fg)}</g></svg>`);
+function RoundIcon({ type, colors, size = 22 }) {
+  return <img className="rc-ico" src={iconSrc(type, colors.bg, colors.fg)} width={size} height={size} alt={type === "whatsapp" ? "WhatsApp" : "Instagram"} />;
 }
+const handle = (v) => (v ? "@" + String(v).trim().replace(/^@+/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/\/+$/, "") : "");
 
-function Header({ r, brand, logo, first }) {
+function Header({ r, logo, first, colors }) {
   if (!first) {
     return (
       <div className="rc-head-cont">
@@ -38,23 +43,19 @@ function Header({ r, brand, logo, first }) {
   return (
     <>
       <div className="rc-band">
-        <div className="rc-band-txt">
-          <h1>RECIBO DE PEDIDO</h1>
-          <p>{COMPANY.name} · {COMPANY.slogan}</p>
-        </div>
         <div className="rc-scallops">{Array.from({ length: 19 }).map((_, i) => <i key={i} />)}</div>
+        <h1 className="rc-band-title">RECIBO DE PEDIDO</h1>
         {logo && <div className="rc-logo"><img src={logo} alt="" crossOrigin="anonymous" /></div>}
       </div>
       <div className="rc-info">
         <div>
           <span className="rc-label">Identificação do cliente</span>
           <strong className="rc-client">{r.customer || "—"}</strong>
-          <span className="rc-line"><b>Telefone:</b> {r.phone || "não informado"}</span>
+          {r.phone?.trim() && <span className="rc-line rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{r.phone}</span>}
         </div>
         <dl className="rc-meta">
           <div className="rc-num"><dt>Número</dt><dd>{r.number || "a gerar"}</dd></div>
           <div><dt>Data do pedido</dt><dd>{fmtDate(r.order_date)}</dd></div>
-          <div><dt>Data de emissão</dt><dd>{fmtDate(r.issue_date)}</dd></div>
           {r.order_number != null && <div><dt>Pedido</dt><dd>{orderCode(r.order_number)}</dd></div>}
         </dl>
       </div>
@@ -74,29 +75,33 @@ const Row = ({ it }) => (
   </div>
 );
 
-function Tail({ r, signature, company }) {
+/* a cidade (depois da última vírgula) nunca é quebrada no meio */
+function splitCity(addr) {
+  const i = addr.lastIndexOf(",");
+  if (i < 0) return addr;
+  return <>{addr.slice(0, i + 1)} <span className="rc-nowrap">{addr.slice(i + 1).trim()}</span></>;
+}
+
+function Tail({ r, company, colors }) {
   const c = { ...COMPANY, ...(company || {}) };
+  const brandLine = [c.name, c.slogan].filter(Boolean).join(" ");
   return (
     <div className="rc-tail">
       <div className="rc-total"><span>Total do pedido</span><strong>{brl(parseMoney(r.total))}</strong></div>
       {r.notes?.trim() && <p className="rc-notes"><b>Observações:</b> {r.notes}</p>}
       <div className="rc-foot">
         <div className="rc-company">
-          <p className="rc-thanks">Obrigada pela preferência!</p>
-          <p><b>{c.name} — {c.slogan}</b></p>
-          <p>Responsável: {c.owner}</p>
-          <p>{c.address}</p>
-          <p>CEP: {c.cep}</p>
-          <p>WhatsApp: {c.whatsapp} · Instagram: {c.instagram}</p>
+          <p className="rc-nowrap"><b>{brandLine}</b></p>
+          {c.address && <p>{splitCity(c.address)}</p>}
+          {c.cep && <p>CEP: {c.cep}</p>}
+          {c.whatsapp && <p className="rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{c.whatsapp}</p>}
+          {c.instagram && <p className="rc-ico-line"><RoundIcon type="instagram" colors={colors} />{handle(c.instagram)}</p>}
         </div>
         <div className="rc-sign">
-          <div className="rc-sign-mark">
-            {signature ? <img src={signature} alt="" crossOrigin="anonymous" /> : <span className="rc-script">{c.owner}</span>}
-          </div>
+          <div className="rc-sign-mark" />
           <div className="rc-sign-line" />
           <strong>{c.owner}</strong>
-          <span>{c.name}</span>
-          <span>{c.slogan}</span>
+          <span className="rc-nowrap">{brandLine}</span>
         </div>
       </div>
     </div>
@@ -143,15 +148,15 @@ export function brandVars(settings) {
   };
 }
 
-export default function ReceiptDocument({ r, logo, signature, company, brand, scale = 1, portal = false, onPaged }) {
-  useSignatureFont();
+export default function ReceiptDocument({ r, logo, company, brand, scale = 1, portal = false, onPaged }) {
   const vars = brandVars(brand);
+  const colors = { bg: vars["--rc-g"], fg: vars["--rc-bg"] };
   const m = useRef();
   const [pages, setPages] = useState(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const items = r.items || [];
-  const sig = JSON.stringify([items, r.customer, r.phone, r.notes, r.total, r.order_number, r.number, signature, company]);
+  const sig = JSON.stringify([items, r.customer, r.phone, r.notes, r.total, r.order_number, r.number, company, logo]);
 
   useLayoutEffect(() => {
     let alive = true;
@@ -171,9 +176,9 @@ export default function ReceiptDocument({ r, logo, signature, company, brand, sc
     <div className={portal ? "rc-doc rc-print-root" : "rc-doc"} style={vars}>
       {(pages && pages.flat().length === items.length ? pages : [items.map((_, i) => i)]).map((idxs, pi, all) => (
         <Page key={pi} r={r} idx={pi} total={all.length}>
-          <Header r={r} logo={logo} first={pi === 0} />
+          <Header r={r} logo={logo} first={pi === 0} colors={colors} />
           {(idxs.length > 0 || pi === 0) && <div className="rc-table"><THead />{idxs.map((i) => <Row key={i} it={items[i]} />)}</div>}
-          {pi === all.length - 1 && <Tail r={r} signature={signature} company={company} />}
+          {pi === all.length - 1 && <Tail r={r} company={company} colors={colors} />}
         </Page>
       ))}
     </div>
@@ -184,10 +189,10 @@ export default function ReceiptDocument({ r, logo, signature, company, brand, sc
       {/* medição invisível (mesma largura da página) */}
       <div className="rc-doc rc-measure" ref={m} aria-hidden="true" style={vars}>
         <section className="rc-page">
-          <div className="rc-measure-first"><Header r={r} logo={logo} first /></div>
+          <div className="rc-measure-first"><Header r={r} logo={logo} first colors={colors} /></div>
           <Header r={r} first={false} />
           <div className="rc-table rc-measure-rows"><THead />{items.map((it, i) => <Row key={i} it={it} />)}</div>
-          <Tail r={r} signature={signature} company={company} />
+          <Tail r={r} company={company} colors={colors} />
         </section>
       </div>
       {portal ? (mounted ? createPortal(doc, document.body) : null) : (
