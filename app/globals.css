@@ -699,8 +699,8 @@ input,textarea,[contenteditable=true]{-webkit-touch-callout:default;-webkit-user
 input[type=range]{touch-action:pan-y}
 
 /* ===== Miolos disponíveis ===== */
-.mi-tabs{justify-content:center;padding-top:0}
-.mi-subs{justify-content:center;padding-top:.2rem;margin-bottom:1rem}
+.mi-tabs{padding-top:0}
+.mi-subs{padding-top:.2rem;margin-bottom:1rem}
 .mi-subs button{font-size:.82rem}
 .mi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:1rem;margin-top:1rem}
 @media(min-width:760px){.mi-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
@@ -748,3 +748,9 @@ input[type=range]{touch-action:pan-y}
 .mv-hint{text-align:center;font-size:.75rem;opacity:.55;margin:0 0 .7rem}
 .mv-empty{opacity:.7}
 @media print{.mv,.mi-grid,.mi-pick{display:none!important}}
+
+/* Miolos: produtos numa linha só, botões maiores (desliza para o lado se não couber) */
+.cat .mi-tabs,.cat .mi-subs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:.4rem}
+.cat .mi-tabs::-webkit-scrollbar,.cat .mi-subs::-webkit-scrollbar{display:none}
+.cat .mi-tabs button{flex:none;font-size:1rem;padding:.65rem 1.4rem;white-space:nowrap}
+.cat .mi-subs button{flex:none;font-size:.9rem;padding:.5rem 1.1rem;white-space:nowrap}

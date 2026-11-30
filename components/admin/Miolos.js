@@ -8,6 +8,15 @@ import { Toggle, Field, Card } from "./ui";
 const EMPTY = { product: "", subtype: "", name: "", description: "", pages: [], page_from: 1, page_to: 1, pdf_pages: 0, published: false };
 const MAX_PREVIEW = 60; // limite de segurança por miolo (você escolhe o intervalo dentro dele)
 
+// PDF fica num "cofre" privado do Supabase (bucket pdfs): o cliente nunca tem acesso
+async function savePrivatePdf(file) {
+  if (file.size > 50 * 1024 * 1024) return ""; // acima do limite do plano gratuito: não guarda
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.pdf`;
+  const { error } = await supabase.storage.from("pdfs").upload(path, file, { contentType: "application/pdf" });
+  if (error) throw new Error(/bucket|not found/i.test(error.message) ? "Falta rodar o SQL novo dos miolos no Supabase (cofre de PDFs)." : "Não foi possível guardar o PDF: " + error.message);
+  return path;
+}
+
 export default function Miolos({ settings, saveSettings, setToast }) {
   const m = settings.miolos || {};
   const mark = m.watermark ?? (settings.arts?.watermark || settings.name || "");
@@ -39,6 +48,7 @@ export default function Miolos({ settings, saveSettings, setToast }) {
     if (!confirm(`Excluir o miolo “${x.name}”?`)) return;
     await supabase.from("miolos").delete().eq("id", x.id);
     removeStored((x.pages || []).flatMap((p) => [p.full, p.thumb]));
+    if (x.pdf_path) supabase.storage.from("pdfs").remove([x.pdf_path]);
     setList(list.filter((y) => y.id !== x.id)); setToast("Miolo excluído");
   }
 
@@ -130,48 +140,84 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
     try {
       pdf?.close();
       const p = await openPdf(file);
-      setPdf({ ...p, name: file.name });
+      setPdf({ ...p, name: file.name, file });
       setRange({ from: 1, to: Math.min(p.pages, 25) });
     } catch (err) { setToast(err.message || "Não foi possível abrir este PDF."); }
     setBusy("");
   }
 
+  // páginas já prontas: número da página -> imagens (reaproveitadas ao mudar o intervalo)
+  const ready = () => {
+    const m = {};
+    (f.pages || []).forEach((p, i) => { m[p.n || (f.page_from || 1) + i] = p; });
+    return m;
+  };
+  const total = pdf ? pdf.pages : f.pdf_pages || 0;
+
   async function save() {
     if (!f.product.trim()) return setToast("Informe o produto (ex.: Agenda).");
     if (!f.name.trim()) return setToast("Informe o nome do modelo (ex.: Modelo 1).");
     if (!pdf && !f.pages.length) return setToast("Escolha o arquivo PDF.");
-    let pages = f.pages, from = f.page_from, to = f.page_to, total = f.pdf_pages;
-    if (pdf) {
-      from = Math.max(1, Math.min(pdf.pages, parseInt(range.from) || 1));
-      to = Math.max(from, Math.min(pdf.pages, parseInt(range.to) || from));
-      if (to - from + 1 > MAX_PREVIEW) return setToast(`Escolha no máximo ${MAX_PREVIEW} páginas de prévia.`);
-      const made = [];
-      try {
-        for (let n = from; n <= to; n++) {
-          setBusy(`Preparando página ${n - from + 1} de ${to - from + 1}…`);
-          const { full, thumb } = await renderPage(pdf.doc, n, mark);
-          const ext = (b) => (b.type === "image/webp" ? "webp" : "jpg");
-          const [fu, th] = await Promise.all([uploadArtFile(full, "miolos", ext(full)), uploadArtFile(thumb, "miolos", ext(thumb))]);
-          made.push({ full: fu, thumb: th });
-        }
-      } catch (err) {
-        removeStored(made.flatMap((p) => [p.full, p.thumb]));
-        setBusy(""); return setToast("Erro ao preparar as páginas: " + (err.message || err));
+    const max = total || Infinity;
+    const from = Math.max(1, Math.min(max, parseInt(range.from) || 1));
+    const to = Math.max(from, Math.min(max, parseInt(range.to) || from));
+    if (to - from + 1 > MAX_PREVIEW) return setToast(`Escolha no máximo ${MAX_PREVIEW} páginas de prévia.`);
+
+    const old = pdf ? {} : ready();               // PDF novo: refaz tudo
+    const need = []; for (let n = from; n <= to; n++) if (!old[n]) need.push(n);
+    let doc = pdf?.doc, closeTemp = null, pdf_path = f.pdf_path || "";
+    const made = {};
+    try {
+      // 1) guarda o PDF novo na área PRIVADA (só a administradora acessa)
+      if (pdf) {
+        setBusy("Guardando o PDF em área privada…");
+        const up = await savePrivatePdf(pdf.file);
+        if (up) { if (f.pdf_path && f.pdf_path !== up) supabase.storage.from("pdfs").remove([f.pdf_path]); pdf_path = up; }
+        else { pdf_path = ""; setToast("PDF acima de 50 MB: as páginas serão salvas, mas para mudar o intervalo depois será preciso escolher o arquivo de novo."); }
       }
-      if (f.pages.length) removeStored(f.pages.flatMap((p) => [p.full, p.thumb]));
-      pages = made; total = pdf.pages;
+      // 2) páginas que ainda não existem: abre o PDF guardado, se preciso
+      if (need.length && !doc) {
+        if (!pdf_path) throw new Error("Este miolo foi criado antes de o PDF ficar guardado. Escolha o PDF de novo uma vez; depois disso dá para mudar as páginas sem recarregar.");
+        setBusy("Abrindo o PDF guardado…");
+        const { data, error } = await supabase.storage.from("pdfs").download(pdf_path);
+        if (error) throw new Error("Não foi possível abrir o PDF guardado: " + error.message);
+        const o = await openPdf(new File([data], "miolo.pdf", { type: "application/pdf" }));
+        doc = o.doc; closeTemp = o.close;
+      }
+      for (let k = 0; k < need.length; k++) {
+        const n = need[k];
+        setBusy(`Preparando página ${k + 1} de ${need.length}…`);
+        const { full, thumb } = await renderPage(doc, n, mark);
+        const ext = (b) => (b.type === "image/webp" ? "webp" : "jpg");
+        const [fu, th] = await Promise.all([uploadArtFile(full, "miolos", ext(full)), uploadArtFile(thumb, "miolos", ext(thumb))]);
+        made[n] = { n, full: fu, thumb: th };
+      }
+    } catch (err) {
+      closeTemp?.();
+      removeStored(Object.values(made).flatMap((p) => [p.full, p.thumb]));
+      setBusy(""); return setToast(err.message || String(err));
     }
+    closeTemp?.();
+    const pages = []; for (let n = from; n <= to; n++) pages.push(made[n] || { ...old[n], n });
+    const keep = new Set(pages.flatMap((p) => [p.full, p.thumb]));
+    removeStored((f.pages || []).flatMap((p) => [p.full, p.thumb]).filter((u) => !keep.has(u)));
+
     setBusy("Salvando…");
-    const row = { product: f.product.trim(), subtype: f.subtype.trim(), name: f.name.trim(), description: f.description, pages, page_from: from, page_to: to, pdf_pages: total, published: f.published };
-    const q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
-    const { data, error } = await q.select().single();
+    const row = { product: f.product.trim(), subtype: f.subtype.trim(), name: f.name.trim(), description: f.description, pages, page_from: from, page_to: to, pdf_pages: total, pdf_path, published: f.published };
+    let q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
+    let { data, error } = await q.select().single();
+    if (error && /pdf_path/.test(error.message)) { // banco ainda sem a coluna nova
+      delete row.pdf_path;
+      q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
+      ({ data, error } = await q.select().single());
+    }
     setBusy("");
     if (error) return setToast(error.message);
-    setToast(f.published ? "Miolo salvo e publicado" : "Miolo salvo como rascunho");
+    if (!(pdf && !pdf_path)) setToast(f.published ? "Miolo salvo e publicado" : "Miolo salvo como rascunho");
     onSaved(data);
   }
 
-  const count = pdf ? Math.max(0, (parseInt(range.to) || 0) - (parseInt(range.from) || 0) + 1) : 0;
+  const count = Math.max(0, (parseInt(range.to) || 0) - (parseInt(range.from) || 0) + 1);
   return (
     <>
       <div className="ad-titlebar">
@@ -194,21 +240,21 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
       </Card>
       <Card title="Arquivo e páginas de prévia" desc="Escolha o PDF e o intervalo de páginas que o cliente poderá folhear. O PDF fica só no seu aparelho: o site recebe apenas as páginas escolhidas, como imagens.">
         <label className="ad-btn" style={{ alignSelf: "flex-start", cursor: busy ? "wait" : "pointer" }}>
-          {pdf ? "Trocar PDF" : f.pages.length ? "Escolher PDF para mudar as páginas" : "Escolher PDF"}
+          {pdf || f.pages.length ? "Trocar PDF" : "Escolher PDF"}
           <input type="file" accept="application/pdf,.pdf" hidden disabled={!!busy} onChange={pick} />
         </label>
-        {pdf && (
+        {pdf && <p className="ad-note">📄 <b>{pdf.name}</b> — {pdf.pages} páginas</p>}
+        {!pdf && f.pdf_path && <p className="ad-note">📄 PDF guardado em área privada — {f.pdf_pages} páginas. Pode mudar o intervalo abaixo sem escolher o arquivo de novo.</p>}
+        {!pdf && !f.pdf_path && f.pages.length > 0 && <p className="ad-muted">Este miolo foi criado antes de o PDF ficar guardado: para <b>aumentar</b> o intervalo, escolha o PDF uma vez. Para <b>diminuir</b>, pode mudar direto.</p>}
+        {(pdf || f.pages.length > 0) && (
           <>
-            <p className="ad-note">📄 <b>{pdf.name}</b> — {pdf.pages} páginas</p>
             <div className="ad-grid2">
-              <Field label="Mostrar da página"><input type="number" inputMode="numeric" min="1" max={pdf.pages} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
-              <Field label="Até a página"><input type="number" inputMode="numeric" min="1" max={pdf.pages} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
+              <Field label="Mostrar da página"><input type="number" inputMode="numeric" min="1" max={total || undefined} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
+              <Field label={total ? `Até a página (o PDF tem ${total})` : "Até a página"}><input type="number" inputMode="numeric" min="1" max={total || undefined} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
             </div>
-            <p className={count > MAX_PREVIEW || count < 1 ? "ad-error" : "ad-muted"}>{count < 1 ? "Intervalo inválido." : `${count} página(s) de prévia.`}{count > MAX_PREVIEW && ` Máximo de ${MAX_PREVIEW}.`}</p>
+            <p className={count > MAX_PREVIEW || count < 1 ? "ad-error" : "ad-muted"}>{count < 1 ? "Intervalo inválido." : `${count} página(s) de prévia.`}{count > MAX_PREVIEW && ` Máximo de ${MAX_PREVIEW}.`} As páginas que já existem são reaproveitadas; só as novas são preparadas.</p>
+            {f.pages.length > 0 && <button className="ad-btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setView(true)}>Ver prévia atual</button>}
           </>
-        )}
-        {!pdf && f.pages.length > 0 && (
-          <p className="ad-muted">Prévia atual: páginas {f.page_from} a {f.page_to} ({f.pages.length} páginas). Para mudar o intervalo, escolha o PDF de novo. <button className="ad-btn ghost sm" onClick={() => setView(true)}>Ver prévia</button></p>
         )}
       </Card>
       <Card title="Publicação">
