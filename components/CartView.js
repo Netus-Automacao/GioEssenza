@@ -6,6 +6,10 @@ import { useCart, setQty, removeItem, clearCart } from "@/lib/cart";
 import { supabase } from "@/lib/supabase";
 import { WaIcon } from "./Icons";
 
+// (41) 99999-9999 — celular com 9 dígitos; (41) 3333-4444 — fixo
+const fmtPhone = (d) => (d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d);
+const phoneDigits = (v) => String(v || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+
 export default function CartView({ settings: s }) {
   const items = useCart();
   const modes = [s.delivery.app && "Entrega por aplicativo", s.delivery.pickup && "Retirada"].filter(Boolean);
@@ -30,14 +34,15 @@ export default function CartView({ settings: s }) {
     setErr("");
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length < 2) return setErr("Informe seu nome e sobrenome.");
-    const digits = phone.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    const digits = phoneDigits(phone);
     if (digits.length < 10 || digits.length > 11) return setErr("Informe seu WhatsApp com DDD. Ex.: (41) 99999-9999");
     if (modes.length && !mode) return setErr("Escolha como prefere receber o pedido.");
     if (pay.methods.length && !method) return setErr("Escolha a forma de pagamento.");
     if (!date) return setErr("Informe a data desejada ou do evento.");
     sending.current = true;
     const L = "━━━━━━━━━━━━━";
-    const out = [`Olá, *${s.name}*! 😊`, "Gostaria de fazer um pedido.", "", `👤 *Cliente:* ${name.trim()}`, `📱 *WhatsApp:* ${phone.trim()}`, "", L, "*DADOS DO PEDIDO*", ""];
+    const store = (s.name || "").trim(); // sem nome da loja cadastrado, não sai "Olá, **!"
+    const out = [store ? `Olá, *${store}*! 😊` : "Olá! 😊", "Gostaria de fazer um pedido.", "", `👤 *Cliente:* ${name.trim()}`, `📱 *WhatsApp:* ${fmtPhone(digits)}`, "", L, "*DADOS DO PEDIDO*", ""];
     items.forEach((x, i) => {
       out.push(`• *Item ${i + 1}: ${x.name}*`, `• *Quantidade:* ${saleLabel(x, x.qty)}`);
       x.lines.filter((l) => !/^Kit:/.test(l)).forEach((l) => {
@@ -117,7 +122,8 @@ export default function CartView({ settings: s }) {
             <fieldset className="pick">
               <legend>Seu WhatsApp</legend>
               <input className="opt-input" type="tel" inputMode="tel" autoComplete="tel" value={phone} maxLength={20} placeholder="(41) 99999-9999"
-                onChange={(e) => { setPhone(e.target.value); setErr(""); }} />
+                onChange={(e) => { setPhone(e.target.value); setErr(""); }}
+                onBlur={(e) => { const d = phoneDigits(e.target.value); if (d.length === 10 || d.length === 11) setPhone(fmtPhone(d)); }} />
             </fieldset>
             {modes.length > 0 && (
               <fieldset className="pick">
