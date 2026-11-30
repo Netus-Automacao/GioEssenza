@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, getRemember, setRemember, recoveryAtLoad } from "@/lib/supabase";
 import { withDefaults } from "@/lib/data";
 import { TabGeral, TabIdentidade, TabBanner, TabCores, TabHorarios, TabEntrega, TabSobre, TabAvaliacoes, TabPoliticas, TabPagamento } from "./SettingsTabs";
 import Products from "./Products";
@@ -19,24 +19,83 @@ const TABS = [
 ];
 const go = (t) => window.history.pushState(null, "", `/admin/${t}`);
 
+const LAST_EMAIL = "ge-last-email";
+
 function Login() {
+  const [mode, setMode] = useState("login"); // login | forgot
   const [email, setEmail] = useState(""); const [pw, setPw] = useState("");
-  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  async function go(e) {
+  const [remember, setRem] = useState(true);
+  const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setRem(getRemember() || !localStorage.getItem(LAST_EMAIL));
+    setEmail(localStorage.getItem(LAST_EMAIL) || "");
+  }, []);
+  async function login(e) {
     e.preventDefault(); setBusy(true); setErr("");
-    const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
-    if (error) setErr("E-mail ou senha incorretos.");
+    setRemember(remember); // define onde a sessão será guardada antes de entrar
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pw });
+    if (error) setErr(/confirm/i.test(error.message) ? "Confirme o e-mail antes de entrar." : "E-mail ou senha incorretos.");
+    else try { remember ? localStorage.setItem(LAST_EMAIL, email.trim()) : localStorage.removeItem(LAST_EMAIL); } catch {}
     setBusy(false);
+  }
+  async function forgot(e) {
+    e.preventDefault(); setBusy(true); setErr(""); setMsg("");
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/admin/login` });
+    if (error) setErr(/rate|seconds|limit/i.test(error.message) ? "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo." : "Não foi possível enviar o e-mail agora. Tente de novo em instantes.");
+    else setMsg("Se este e-mail tiver acesso ao painel, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.");
+    setBusy(false);
+  }
+  const switchTo = (m) => { setMode(m); setErr(""); setMsg(""); };
+  return (
+    <main className="ad-login">
+      {mode === "login" ? (
+        <form onSubmit={login}>
+          <h1>Painel Gio Essenza</h1>
+          <p>Entre para gerenciar o catálogo.</p>
+          <label className="ad-field"><span>E-mail</span><input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          <label className="ad-field"><span>Senha</span><input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
+          <label className="ad-check ad-remember"><input type="checkbox" checked={remember} onChange={(e) => setRem(e.target.checked)} /> Permanecer conectada</label>
+          {err && <p className="ad-err">{err}</p>}
+          <button className="ad-btn" disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
+          <button type="button" className="ad-link center" onClick={() => switchTo("forgot")}>Esqueci minha senha</button>
+        </form>
+      ) : (
+        <form onSubmit={forgot}>
+          <h1>Esqueci minha senha</h1>
+          <p>Informe o e-mail de acesso. Enviaremos um link para você criar uma nova senha.</p>
+          <label className="ad-field"><span>E-mail</span><input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
+          {err && <p className="ad-err">{err}</p>}
+          {msg && <p className="ad-ok">{msg}</p>}
+          <button className="ad-btn" disabled={busy}>{busy ? "Enviando…" : "Enviar link"}</button>
+          <button type="button" className="ad-link center" onClick={() => switchTo("login")}>Voltar para o login</button>
+        </form>
+      )}
+    </main>
+  );
+}
+
+function NewPassword({ onDone }) {
+  const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  async function save(e) {
+    e.preventDefault(); setErr("");
+    if (pw.length < 6) return setErr("A senha precisa ter pelo menos 6 caracteres.");
+    if (pw !== pw2) return setErr("As duas senhas não são iguais.");
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) return setErr(/different|same/i.test(error.message) ? "A nova senha precisa ser diferente da anterior." : "Não foi possível salvar a senha. Peça um novo link e tente de novo.");
+    onDone();
   }
   return (
     <main className="ad-login">
-      <form onSubmit={go}>
-        <h1>Painel Gio Essenza</h1>
-        <p>Entre para gerenciar o catálogo.</p>
-        <label className="ad-field"><span>E-mail</span><input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <label className="ad-field"><span>Senha</span><input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
+      <form onSubmit={save}>
+        <h1>Criar nova senha</h1>
+        <p>Escolha a nova senha de acesso ao painel.</p>
+        <label className="ad-field"><span>Nova senha</span><input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required autoFocus /></label>
+        <label className="ad-field"><span>Repita a nova senha</span><input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></label>
         {err && <p className="ad-err">{err}</p>}
-        <button className="ad-btn" disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
+        <button className="ad-btn" disabled={busy}>{busy ? "Salvando…" : "Salvar nova senha"}</button>
       </form>
     </main>
   );
@@ -135,9 +194,10 @@ function Dashboard({ initialTab }) {
 
 export default function Admin({ initialTab }) {
   const [session, setSession] = useState(undefined);
+  const [recovery, setRecovery] = useState(recoveryAtLoad);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e === "PASSWORD_RECOVERY") setRecovery(true); });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
@@ -145,5 +205,6 @@ export default function Admin({ initialTab }) {
     if (session && window.location.pathname.startsWith("/admin/login")) window.history.replaceState(null, "", "/admin/dashboard");
   }, [session]);
   if (session === undefined) return <div className="ad-loading">Carregando…</div>;
+  if (recovery && session) return <NewPassword onDone={() => { setRecovery(false); window.history.replaceState(null, "", "/admin/dashboard"); }} />;
   return session ? <Dashboard initialTab={initialTab === "login" ? "dashboard" : initialTab} /> : <Login />;
 }
