@@ -299,9 +299,8 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
   const msg = `Olá, ${(r.customer || "").split(" ")[0]}! Segue o recibo nº ${r.number} da Gio Essenza. Total: ${brl(r.total)}. Obrigada pela preferência! 💚`;
 
   async function pdfBlob() {
-    const root = document.querySelector(".rc-print-root");
-    if (!root) throw new Error("Documento ainda carregando, tente de novo.");
-    return buildReceiptPdf(root);
+    await document.fonts?.ready;
+    return buildReceiptPdf({ r, ...docProps });
   }
   function download(blob) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fileName(r);
