@@ -255,9 +255,13 @@ export default function Catalog({ settings: s, categories = [], products = [], p
 
       {showAbout && (
         <section className="about">
-          {about.photo && <div className="about-photo"><img src={about.photo} alt="" /></div>}
-          {about.title && <h2>{about.title}</h2>}
-          {about.text && <div className="about-text">{about.text.split("\n").filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}</div>}
+          <div className={`about-inner${about.photo ? " has-photo" : ""}`}>
+            {about.photo && <div className="about-photo"><img src={about.photo} alt="" /></div>}
+            <div className="about-body">
+              {about.title && <h2>{about.title}</h2>}
+              {about.text && <div className="about-text">{about.text.split("\n").filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}</div>}
+            </div>
+          </div>
         </section>
       )}
 

@@ -939,3 +939,13 @@ textarea.opt-input{resize:vertical;min-height:3.2rem;font:inherit;line-height:1.
 .cp-opt b{white-space:nowrap}
 .cp-desc{margin:0;padding:.7rem .85rem;background:var(--ad-bg);border-radius:10px;font-size:.92rem;line-height:1.45}
 .cp-tip{margin:0;font-size:.82rem}
+
+/* "Quem está por trás": foto ao lado do texto, título em destaque */
+.about-inner{max-width:62rem;margin:0 auto}
+.about-photo{width:min(64%,240px)}
+.about h2{font-size:clamp(1.85rem,4.2vw,2.6rem);line-height:1.15;letter-spacing:-.01em;margin:0 0 1rem!important}
+@media(min-width:600px){
+  .about-inner.has-photo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(2rem,5vw,3.6rem);align-items:center;text-align:left}
+  .about-inner.has-photo .about-photo{width:clamp(220px,30vw,280px);margin:0 0 0 .4rem}
+  .about-inner.has-photo .about-text{margin:0;max-width:40rem}
+}
