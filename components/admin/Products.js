@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ART_FOLDERS } from "@/lib/artFolders";
 import { uploadVideo, supabase, uploadImage } from "@/lib/supabase";
 import { brl, hasPromo, saleBadge, DEFAULT_IMPORTANT } from "@/lib/data";
 import ProductView from "@/components/ProductView";
@@ -384,6 +385,12 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
         </Field>
         <Field label="Descrição"><textarea rows={5} value={p.description} onChange={(e) => set({ description: e.target.value })} /></Field>
         <MioloLink value={p.specs.miolo_cat || ""} onChange={(v) => set({ specs: { ...p.specs, miolo_cat: v } })} />
+        <Field label="Escolha de arte pelo cliente" hint="Na página do produto aparece “Ver artes disponíveis” com as galerias desta pasta. A escolha é opcional e vai no pedido do WhatsApp.">
+          <select value={p.specs.art_folder || ""} onChange={(e) => set({ specs: { ...p.specs, art_folder: e.target.value } })}>
+            <option value="">Não oferecer artes</option>
+            {ART_FOLDERS.map((f) => <option key={f.id} value={f.id}>Artes da pasta: {f.name}</option>)}
+          </select>
+        </Field>
         <Field label="Prazo de confecção" hint="Ex.: 7 a 10 dias úteis após a confirmação. No site aparece junto o aviso: “É necessário verificar a disponibilidade da agenda da semana.”">
           <input value={p.specs.prazo || ""} maxLength={120} onChange={(e) => set({ specs: { ...p.specs, prazo: e.target.value } })} />
         </Field>

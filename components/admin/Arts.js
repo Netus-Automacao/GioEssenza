@@ -3,16 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { supabase, uploadArtFile, removeStored } from "@/lib/supabase";
 import { DEFAULT_MOCKUPS, DEFAULT_ADJUST, loadImage, renderMockup, toBlob, thumbOf, makeMugPrint, drawSpinFrame } from "@/lib/mockup";
 import { Toggle, Field, Card } from "./ui";
+import { ART_FOLDERS as FOLDERS, folderOf } from "@/lib/artFolders";
 
 const typeOf = (settings, id) => (settings.mockups || DEFAULT_MOCKUPS).find((t) => t.id === id) || null;
 
-/* pastas do painel: etiquetas (aba de etiquetas do site), canecas (mockup de caneca) e encadernação (o resto) */
-const FOLDERS = [
-  { id: "encadernacao", name: "Encadernação", desc: "Agendas, cadernetas, blocos e demais capas." },
-  { id: "etiquetas", name: "Etiquetas escolares", desc: "Galerias da aba “Artes para etiqueta escolar”." },
-  { id: "canecas", name: "Canecas", desc: "Galerias com mockup de caneca." },
-];
-export const folderOf = (g, types) => (g.section === "etiquetas" ? "etiquetas" : (types.find((t) => t.id === g.mockup)?.kind === "mug" ? "canecas" : "encadernacao"));
 
 // gera mockup + miniatura a partir da arte (arquivo novo ou URL já salva)
 // webp guarda a transparência do fundo (jpg não guarda)
