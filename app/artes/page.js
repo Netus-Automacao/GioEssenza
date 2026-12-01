@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ArtGalleryList from "@/components/ArtGalleryList";
 import { getSettings, getArtGalleries } from "@/lib/server";
 import { cssVars } from "@/lib/data";
 export const dynamic = "force-dynamic";
@@ -14,17 +15,7 @@ export default async function Page() {
         <h1 className="sec-title">{title}</h1>
         <p className="arts-lead">Escolha a galeria e veja os modelos disponíveis para personalização.</p>
         {gals.length === 0 ? <p className="empty">Em breve, novas artes por aqui.</p> : (
-          <div className="art-gals">
-            {gals.map((g) => (
-              <Link key={g.id} href={`/artes/${g.id}`} className="art-gal">
-                <div className={`art-gal-covers n${Math.min(g.covers.length, 4)}`}>
-                  {g.covers.length ? g.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" />) : <span className="ph">{g.title.charAt(0)}</span>}
-                </div>
-                <strong>{g.title}</strong>
-                <span>{g.count} modelo(s)</span>
-              </Link>
-            ))}
-          </div>
+          <ArtGalleryList gals={gals} unit="modelo(s)" />
         )}
       </section>
     </main>

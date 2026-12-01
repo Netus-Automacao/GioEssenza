@@ -663,6 +663,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .arts-lead{text-align:center;margin:-.4rem auto 1.4rem;max-width:36rem;opacity:.85}
 .arts .sec-title{text-align:center}
 .art-note{background:var(--soft);border-left:4px solid var(--primary);border-radius:12px;padding:.9rem 1rem;margin:0 auto 1.6rem;max-width:44rem;line-height:1.55}
+.art-group+.art-group{margin-top:2rem}
+.art-group-title{font-family:var(--f-display);color:var(--title);font-size:1.15rem;margin:0 0 .8rem;padding-bottom:.35rem;border-bottom:2px solid color-mix(in srgb,var(--primary) 35%,transparent)}
 .art-gals{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:1rem}
 .art-gal{display:flex;flex-direction:column;gap:.3rem;text-decoration:none;color:var(--text);background:#fff;border-radius:16px;padding:.6rem .6rem .9rem;box-shadow:0 4px 18px color-mix(in srgb,var(--text) 10%,transparent)}
 .art-gal strong{font-family:var(--f-display);color:var(--title);font-size:1rem;line-height:1.25;margin-top:.3rem}

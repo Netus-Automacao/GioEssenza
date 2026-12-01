@@ -83,7 +83,7 @@ export default function Arts({ settings, saveSettings, setToast }) {
               <li key={g.id} className={g.published ? "" : "inactive"}>
                 <div className="ad-pinfo">
                   <strong>{g.title}{g.published ? <span className="ad-pill star">Publicada</span> : <span className="ad-pill">Oculta</span>}</strong>
-                  <span className="ad-muted">{g.section === "etiquetas" ? "Etiqueta escolar" : "Artes disponíveis"} · {counts[g.id] || 0} arte(s) — {typeOf(settings, g.mockup)?.name || "sem mockup"}</span>
+                  <span className="ad-muted">{g.section === "etiquetas" ? "Etiqueta escolar" : "Artes disponíveis"}{g.grupo ? ` › ${g.grupo}` : ""} · {counts[g.id] || 0} arte(s) — {typeOf(settings, g.mockup)?.name || "sem mockup"}</span>
                 </div>
                 <div className="ad-pactions">
                   <button className="ad-btn ghost sm" onClick={() => setOpen(g)}>Editar</button>
@@ -215,7 +215,7 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
   })(); }, [g.id]);
 
   async function saveInfo(extra = {}) {
-    const fields = { title: form.title.trim() || "Galeria", description: form.description, note: form.note, mockup: form.mockup, published: form.published, ...(form.section ? { section: form.section } : {}), ...extra };
+    const fields = { title: form.title.trim() || "Galeria", description: form.description, note: form.note, mockup: form.mockup, published: form.published, ...(form.section ? { section: form.section } : {}), ...(form.grupo !== undefined ? { grupo: (form.grupo || "").trim() } : {}), ...extra };
     const { data, error } = await supabase.from("art_galleries").update(fields).eq("id", g.id).select().single();
     if (error) return setToast(error.message);
     setForm(data); onSaved(data); setToast("Galeria salva");
@@ -298,6 +298,11 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
               <option value="artes">Artes disponíveis</option>
               <option value="etiquetas">Artes para etiqueta escolar</option>
             </select>
+          </Field>
+        )}
+        {form.grupo !== undefined && (
+          <Field label="Grupo na página de artes" hint="Galerias com o mesmo grupo aparecem juntas, com esse título (ex.: Infantil, Florais e delicadas). Deixe vazio para ficar em “Mais artes”.">
+            <input value={form.grupo || ""} maxLength={40} onChange={(e) => setForm({ ...form, grupo: e.target.value })} />
           </Field>
         )}
         <Field label="Tipo de produto (mockup)">
