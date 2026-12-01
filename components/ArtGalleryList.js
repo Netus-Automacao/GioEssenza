@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 // lista de galerias agrupadas por "grupo" (título por grupo); galerias sem grupo ficam por último, sem título
-export default function ArtGalleryList({ gals, unit = "modelo(s)" }) {
+export default function ArtGalleryList({ gals, unit = "modelo(s)", plain = false }) {
   const groups = [];
   for (const g of gals) {
     const name = (g.grupo || "").trim();
@@ -11,7 +11,7 @@ export default function ArtGalleryList({ gals, unit = "modelo(s)" }) {
   }
   // sem grupo vai para o fim
   groups.sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1));
-  const titled = groups.some((x) => x.name);
+  const titled = !plain && groups.some((x) => x.name);
   return groups.map((grp) => (
     <div key={grp.name || "_"} className="art-group">
       {titled && <h2 className="art-group-title">{grp.name || "Mais artes"}</h2>}

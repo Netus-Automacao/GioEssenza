@@ -10,7 +10,7 @@ export async function generateMetadata({ params }) {
   return { title: g ? g.title : "Artes disponíveis" };
 }
 
-export default async function Page({ params }) {
+export default async function Page({ params, searchParams }) {
   const [s, g] = await Promise.all([getSettings(), getArtGallery(params.id)]);
   if (!g) notFound();
   const etq = g.section === "etiquetas";
@@ -22,7 +22,7 @@ export default async function Page({ params }) {
         <h1 className="sec-title">{g.title}</h1>
         {g.description && <p className="arts-lead">{g.description}</p>}
         {g.note && <p className="art-note">{g.note}</p>}
-        <ArtGallery galleryId={g.id} initial={g.items} total={g.total} pageSize={ART_PAGE} mark={s.arts?.watermark || s.name || ""} />
+        <ArtGallery galleryId={g.id} initial={g.items} total={g.total} pageSize={ART_PAGE} mark={s.arts?.watermark || s.name || ""} initialQ={typeof searchParams?.q === "string" ? searchParams.q : ""} />
         {wa && <p className="center" style={{ marginTop: "2rem" }}><a className="btn" href={wa} target="_blank" rel="noreferrer">{etq ? "Escolhi meu tema — falar no WhatsApp" : "Escolhi meu modelo — falar no WhatsApp"}</a></p>}
       </section>
     </main>

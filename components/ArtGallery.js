@@ -43,13 +43,27 @@ async function saveImage(url, n, setMsg, mark, name = "") {
   setMsg(null);
 }
 
-export default function ArtGallery({ galleryId, initial, total, pageSize, mark = "" }) {
+const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+export default function ArtGallery({ galleryId, initial, total, pageSize, mark = "", initialQ = "" }) {
   const [items, setItems] = useState(initial);
+  // busca dentro da galeria: carrega todos os modelos (só nomes e imagens) na primeira busca
+  const [q, setQ] = useState(initialQ);
+  const [all, setAll] = useState(null);
+  const t = norm(q);
+  useEffect(() => {
+    if (!t || all || items.length >= total) return;
+    supabase.from("art_items").select("id,thumb,mockup,name").eq("gallery_id", galleryId).eq("published", true)
+      .order("position").order("created_at").then(({ data }) => setAll(data || []));
+  }, [t, all, items.length, total, galleryId]);
+  const base = all || items; // lista completa quando disponível
+  const list = base.map((it, i) => ({ it, i })); // i = posição original (para "Modelo 01")
+  const shown = t ? list.filter(({ it, i }) => norm(label(it, i)).includes(t)) : items.map((it, i) => ({ it, i }));
   const [loading, setLoading] = useState(false);
   const [zoom, setZoom] = useState(null);
   const [saving, setSaving] = useState(null);
   const end = useRef(null);
-  const done = items.length >= total;
+  const done = items.length >= total || !!t;
 
   useEffect(() => {
     if (done || !end.current) return;
@@ -68,16 +82,25 @@ export default function ArtGallery({ galleryId, initial, total, pageSize, mark =
 
   useEffect(() => {
     if (zoom === null) return;
-    const k = (e) => { if (e.key === "Escape") setZoom(null); if (e.key === "ArrowRight") setZoom((z) => Math.min(items.length - 1, z + 1)); if (e.key === "ArrowLeft") setZoom((z) => Math.max(0, z - 1)); };
+    const k = (e) => { if (e.key === "Escape") setZoom(null); if (e.key === "ArrowRight") setZoom((z) => Math.min(shown.length - 1, z + 1)); if (e.key === "ArrowLeft") setZoom((z) => Math.max(0, z - 1)); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, [zoom, items.length]);
+  }, [zoom, shown.length]);
+  useEffect(() => setZoom(null), [t]);
 
   if (!items.length) return <p className="empty">Em breve, novos modelos nesta galeria.</p>;
+  const z = zoom !== null ? shown[zoom] : null;
   return (
     <>
+      {total > 6 && (
+        <div className="art-search">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nesta galeria" aria-label="Buscar nesta galeria" enterKeyHint="search" />
+          {q && <button type="button" onClick={() => setQ("")} aria-label="Limpar busca">✕</button>}
+        </div>
+      )}
+      {t && <p className="art-hint">{!all && items.length < total ? "Buscando…" : shown.length ? `${shown.length} resultado(s) para “${q.trim()}”` : `Nada encontrado para “${q.trim()}”.`}</p>}
       <div className="art-grid">
-        {items.map((it, i) => (
-          <figure key={it.id} onClick={() => setZoom(i)}>
+        {shown.map(({ it, i }, k) => (
+          <figure key={it.id} onClick={() => setZoom(k)}>
             <img src={it.thumb || it.mockup} alt={label(it, i)} loading="lazy" decoding="async" />
             <figcaption>{label(it, i)}</figcaption>
             <button type="button" className="art-save" disabled={saving === i + 1} onClick={(e) => { e.stopPropagation(); saveImage(it.mockup || it.thumb, i + 1, setSaving, mark, it.name); }}>
@@ -87,13 +110,13 @@ export default function ArtGallery({ galleryId, initial, total, pageSize, mark =
         ))}
       </div>
       {!done && <div ref={end} className="art-more">{loading ? "Carregando mais modelos…" : ""}</div>}
-      {zoom !== null && items[zoom] && (
-        <div className="art-zoom" onClick={() => setZoom(null)} role="dialog" aria-label={label(items[zoom], zoom)}>
-          <img src={items[zoom].mockup || items[zoom].thumb} alt={label(items[zoom], zoom)} onClick={(e) => e.stopPropagation()} />
-          <p>{label(items[zoom], zoom)} — toque fora para fechar</p>
-          <button type="button" className="art-save big" onClick={(e) => { e.stopPropagation(); saveImage(items[zoom].mockup || items[zoom].thumb, zoom + 1, setSaving, mark, items[zoom].name); }}>⬇ Salvar imagem</button>
+      {z && (
+        <div className="art-zoom" onClick={() => setZoom(null)} role="dialog" aria-label={label(z.it, z.i)}>
+          <img src={z.it.mockup || z.it.thumb} alt={label(z.it, z.i)} onClick={(e) => e.stopPropagation()} />
+          <p>{label(z.it, z.i)} — toque fora para fechar</p>
+          <button type="button" className="art-save big" onClick={(e) => { e.stopPropagation(); saveImage(z.it.mockup || z.it.thumb, z.i + 1, setSaving, mark, z.it.name); }}>⬇ Salvar imagem</button>
           {zoom > 0 && <button className="gal-nav prev" onClick={(e) => { e.stopPropagation(); setZoom(zoom - 1); }} aria-label="Anterior">‹</button>}
-          {zoom < items.length - 1 && <button className="gal-nav next" onClick={(e) => { e.stopPropagation(); setZoom(zoom + 1); }} aria-label="Próximo">›</button>}
+          {zoom < shown.length - 1 && <button className="gal-nav next" onClick={(e) => { e.stopPropagation(); setZoom(zoom + 1); }} aria-label="Próximo">›</button>}
         </div>
       )}
     </>

@@ -949,3 +949,33 @@ textarea.opt-input{resize:vertical;min-height:3.2rem;font:inherit;line-height:1.
   .about-inner.has-photo .about-photo{width:clamp(220px,30vw,280px);margin:0 0 0 .4rem}
   .about-inner.has-photo .about-text{margin:0;max-width:40rem}
 }
+
+/* artes: busca no site */
+.art-search{position:relative;max-width:30rem;margin:0 auto 1.4rem}
+.art-search input{width:100%;box-sizing:border-box;padding:.8rem 2.6rem .8rem 1.1rem;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--primary) 35%,transparent);background:#fff;font:inherit;color:var(--text);outline:none}
+.art-search input:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 18%,transparent)}
+.art-search input::-webkit-search-cancel-button{display:none}
+.art-search button{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);border:0;background:none;font-size:1rem;cursor:pointer;color:var(--text);opacity:.6;padding:.4rem}
+.art-hint{text-align:center;opacity:.75;margin:-.6rem 0 1.2rem}
+.art-results{margin-bottom:1rem}
+.art-hit{display:flex;flex-direction:column;text-decoration:none;color:var(--text);background:var(--bg);border-radius:14px;overflow:hidden;box-shadow:0 3px 14px color-mix(in srgb,var(--text) 9%,transparent)}
+.art-hit img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;display:block}
+.art-hit span{display:flex;flex-direction:column;padding:.55rem .7rem .7rem;gap:.1rem}
+.art-hit strong{font-size:.92rem;color:var(--title)}
+.art-hit small{font-size:.78rem;opacity:.7}
+
+/* painel: pastas de artes e mover arte */
+.ad-folders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:0 0 1rem}
+@media(max-width:600px){.ad-folders{grid-template-columns:1fr}}
+.ad-folder{display:grid;grid-template-columns:auto 1fr;gap:.1rem .7rem;align-items:center;text-align:left;background:#fff;border:1.5px solid var(--ad-line);border-radius:14px;padding:.85rem 1rem;cursor:pointer;font:inherit;color:inherit}
+.ad-folder:hover{border-color:var(--ad-brand)}
+.ad-folder.on{border-color:var(--ad-brand);background:var(--ad-soft);box-shadow:inset 0 0 0 1px var(--ad-brand)}
+.ad-folder-ico{grid-row:1/3;font-size:1.6rem}
+.ad-folder .ad-muted{font-size:.82rem}
+/* lista de galerias: sem coluna de miniatura */
+.ad-plist.ad-gallist li{grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.ad-plist.ad-gallist li{grid-template-columns:minmax(0,1fr) auto}}
+.ad-move-head{display:flex;gap:.8rem;align-items:center}
+.ad-move-head img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}
+.ad-move-head p{margin:0;font-size:.88rem}
+.ad-move-folder{margin:.6rem 0 .4rem;font-weight:600}

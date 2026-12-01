@@ -1,5 +1,5 @@
 import Link from "next/link";
-import ArtGalleryList from "@/components/ArtGalleryList";
+import ArtSearchList from "@/components/ArtSearchList";
 import { getSettings, getArtGalleries } from "@/lib/server";
 import { cssVars } from "@/lib/data";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function Page() {
         <h1 className="sec-title">{title}</h1>
         <p className="arts-lead">Escolha a galeria e veja os modelos disponíveis para personalização.</p>
         {gals.length === 0 ? <p className="empty">Em breve, novas artes por aqui.</p> : (
-          <ArtGalleryList gals={gals} unit="modelo(s)" />
+          <ArtSearchList gals={gals} unit="modelo(s)" placeholder="Buscar arte, tema ou galeria" />
         )}
       </section>
     </main>
