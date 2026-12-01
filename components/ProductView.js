@@ -28,6 +28,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [txt, setTxt] = useState({});         // texto de opção adicional "g-c"
   const [mode, setMode] = useState({});       // campo -> "single" | "each"
   const [cf, setCf] = useState({});           // "campo-unidade" -> texto
+  const [perso, setPerso] = useState("");     // frase ou nome para personalização (opcional, todos os produtos)
   const [qty, setQty] = useState(1);
   const [err, setErr] = useState("");
   const [added, setAdded] = useState(false);
@@ -91,6 +92,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       else vals.forEach((v, u) => v && lines.push(`${f.label} — unidade ${u + 1}: ${v}`));
     });
     if (miolo) lines.push(`Miolo: ${[miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
+    const per = perso.split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" / ");
+    if (per) lines.push(`Personalização: ${per}`);
     const key = JSON.stringify([p.id, lines]);
     addToCart({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price, lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "" });
     setAdded(true); setErr("");
@@ -241,6 +244,14 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
               </fieldset>
             );
           })}
+
+          <fieldset className="pick">
+            <legend>Frase ou nome para personalização <em>(opcional)</em></legend>
+            <p className="hint">Se quiser, escreva o nome, uma frase ou a data do evento que deve ir no produto.</p>
+            <textarea className="opt-input" rows={2} maxLength={300} value={perso} placeholder="Ex.: Maria Clara · 1 aninho · 15/03"
+              onChange={(e) => { setPerso(e.target.value); setErr(""); setAdded(false); }} />
+            {perso.length > 240 && <small className="count">{perso.length}/300</small>}
+          </fieldset>
 
           {err && <p className="err" role="alert">{err}</p>}
           {available && (
