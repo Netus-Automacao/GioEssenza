@@ -921,3 +921,19 @@ input[type=range]{touch-action:pan-y}
 
 /* campo de personalização do produto */
 textarea.opt-input{resize:vertical;min-height:3.2rem;font:inherit;line-height:1.45}
+
+/* recibo: adicionar produto do catálogo */
+.sv-add-row{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}
+.cp-panel{max-width:560px;max-height:calc(100vh - 2rem);overflow:auto}
+.cp-list{max-height:60vh;overflow:auto;margin:0 -.25rem;padding:0 .25rem}
+.cp-thumb{grid-row:1/3;width:44px;height:44px;border-radius:8px;overflow:hidden;background:var(--ad-soft)}
+.cp-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.cp-body{display:flex;flex-direction:column;gap:.9rem}
+.cp-group{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.cp-group legend{font-weight:600;font-size:.9rem;margin-bottom:.4rem;padding:0}
+.cp-opt{display:flex;justify-content:space-between;align-items:center;gap:1rem;text-align:left;background:#fff;border:1px solid var(--ad-line);border-radius:10px;padding:.6rem .85rem;cursor:pointer;font:inherit;color:inherit}
+.cp-opt:hover{border-color:var(--ad-brand)}
+.cp-opt.on{border-color:var(--ad-brand);background:var(--ad-soft);box-shadow:inset 0 0 0 1px var(--ad-brand)}
+.cp-opt b{white-space:nowrap}
+.cp-desc{margin:0;padding:.7rem .85rem;background:var(--ad-bg);border-radius:10px;font-size:.92rem;line-height:1.45}
+.cp-tip{margin:0;font-size:.82rem}
