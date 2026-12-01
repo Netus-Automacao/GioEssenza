@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
 import { Card, Field } from "./ui";
 import ReceiptDocument, { COMPANY, PAGE_W, buildReceiptPdf } from "./ReceiptDoc";
+import CatalogPicker from "./CatalogPicker";
 import {
   fmtDate, todayLocal, localDate, parseMoney, moneyInput, lineSubtotal, sumItems, round2, formatPhone, waNumber,
   receiptFromOrder, orderCode, STATUS_LABEL, norm,
@@ -192,6 +193,7 @@ function PickOrder({ onBack, onPick, receipts }) {
 
 function Editor({ form, setForm, docProps, onCancel, onSaved, setToast }) {
   const [busy, setBusy] = useState(false);
+  const [picker, setPicker] = useState(false);
   const [error, setError] = useState("");
   const set = (patch) => setForm((f) => {
     const n = { ...f, ...patch };
@@ -257,7 +259,18 @@ function Editor({ form, setForm, docProps, onCancel, onSaved, setToast }) {
               </div>
             ))}
           </div>
-          <button className="ad-link" onClick={() => set({ items: [...form.items, { ...EMPTY_ITEM }] })}>+ Adicionar produto</button>
+          <div className="sv-add-row">
+            <button className="ad-btn" onClick={() => setPicker(true)}>+ Adicionar do catálogo</button>
+            <button className="ad-btn ghost" onClick={() => set({ items: [...form.items, { ...EMPTY_ITEM }] })}>+ Escrever produto manualmente</button>
+          </div>
+          {picker && (
+            <CatalogPicker onClose={() => setPicker(false)} onAdd={(item) => {
+              // a linha vazia inicial é substituída; nas demais, o produto entra no fim da lista
+              const blank = (it) => !String(it.description || "").trim() && !parseMoney(it.unit);
+              const items = form.items.filter((it) => !blank(it));
+              set({ items: [...items, item] }); setPicker(false); setToast("Produto adicionado ao recibo");
+            }} />
+          )}
         </Card>
         <Card title="Total e observações">
           <label className="ad-check"><input type="checkbox" checked={!!form.totalManual} onChange={(e) => set({ totalManual: e.target.checked, total: moneyInput(autoTotal) })} /> Ajustar o total manualmente (ex.: desconto)</label>
