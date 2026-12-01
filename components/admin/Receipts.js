@@ -324,6 +324,30 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
     try { download(await pdfBlob()); setToast("PDF baixado"); } catch (e) { setToast("Erro ao gerar o PDF: " + e.message); }
     setBusy("");
   }
+  /* Imprimir: no celular/tablet gera o PDF e abre a lista de aplicativos do aparelho
+     (ex.: app da impressora Epson), sem passar pela tela de impressão do navegador.
+     No computador, usa a impressão normal do navegador. */
+  const [printFile, setPrintFile] = useState(null);
+  async function sharePrint(file) {
+    try { await navigator.share({ files: [file], title: `Recibo ${r.number}` }); setPrintFile(null); }
+    catch (e) {
+      if (e.name === "AbortError") { setPrintFile(null); return; }
+      if (e.name === "NotAllowedError") { setPrintFile(file); return; } // o aparelho pede um novo toque
+      throw e;
+    }
+  }
+  async function doPrint() {
+    const touch = window.matchMedia?.("(pointer: coarse)").matches;
+    if (!touch || !navigator.canShare) return window.print();
+    setBusy("print");
+    try {
+      const blob = await pdfBlob();
+      const file = new File([blob], fileName(r), { type: "application/pdf" });
+      if (navigator.canShare({ files: [file] })) await sharePrint(file);
+      else { download(blob); setToast("PDF baixado. Abra pela notificação e escolha o app da impressora."); }
+    } catch (e) { setToast("Erro ao preparar a impressão: " + e.message); }
+    setBusy("");
+  }
   async function doWhats() {
     setBusy("wa"); setWaLink("");
     try {
@@ -358,7 +382,7 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
       </div>
       <div className="ad-row sv-actions">
         <button className="ad-btn" onClick={doPdf} disabled={!!busy}>{busy === "pdf" ? "Gerando PDF…" : "Baixar PDF"}</button>
-        <button className="ad-btn ghost" onClick={() => window.print()}>Imprimir</button>
+        <button className="ad-btn ghost" onClick={doPrint} disabled={!!busy}>{busy === "print" ? "Preparando…" : "Imprimir"}</button>
         <button className="ad-btn ghost" onClick={doWhats} disabled={!!busy}>{busy === "wa" ? "Preparando…" : "Enviar pelo WhatsApp"}</button>
         <button className="ad-btn ghost" onClick={onEdit}>Editar</button>
         <button className="ad-btn ghost" onClick={loadHist}>{hist ? "Ocultar histórico" : "Histórico"}</button>
@@ -366,6 +390,11 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
           ? <button className="ad-btn ghost" onClick={() => setStatus("emitido")}>Reativar</button>
           : <button className="ad-btn ghost danger" onClick={() => setCancelBox(true)}>Cancelar recibo</button>}
       </div>
+      {printFile && (
+        <p className="ad-alert" style={{ margin: "0 0 1rem" }}>
+          PDF pronto. <button className="ad-btn" style={{ marginLeft: ".5rem" }} onClick={() => sharePrint(printFile).catch((e) => setToast("Erro: " + e.message))}>Escolher o app da impressora</button>
+        </p>
+      )}
       {waLink && <p className="ad-alert" style={{ margin: "0 0 1rem" }}>PDF baixado. <a href={waLink} target="_blank" rel="noreferrer"><b>Abrir a conversa no WhatsApp</b></a> e anexe o arquivo.</p>}
       {r.status === "cancelado" && r.cancel_reason && <p className="ad-note warn" style={{ marginBottom: "1rem" }}>Motivo do cancelamento: {r.cancel_reason}</p>}
       {cancelBox && (
