@@ -6,6 +6,14 @@ import { Toggle, Field, Card } from "./ui";
 
 const typeOf = (settings, id) => (settings.mockups || DEFAULT_MOCKUPS).find((t) => t.id === id) || null;
 
+/* pastas do painel: etiquetas (aba de etiquetas do site), canecas (mockup de caneca) e encadernação (o resto) */
+const FOLDERS = [
+  { id: "encadernacao", name: "Encadernação", desc: "Agendas, cadernetas, blocos e demais capas." },
+  { id: "etiquetas", name: "Etiquetas escolares", desc: "Galerias da aba “Artes para etiqueta escolar”." },
+  { id: "canecas", name: "Canecas", desc: "Galerias com mockup de caneca." },
+];
+export const folderOf = (g, types) => (g.section === "etiquetas" ? "etiquetas" : (types.find((t) => t.id === g.mockup)?.kind === "mug" ? "canecas" : "encadernacao"));
+
 // gera mockup + miniatura a partir da arte (arquivo novo ou URL já salva)
 // webp guarda a transparência do fundo (jpg não guarda)
 async function makeAssets(src, type, adjust, bg) {
@@ -20,6 +28,7 @@ export default function Arts({ settings, saveSettings, setToast }) {
   const [gals, setGals] = useState(null);
   const [counts, setCounts] = useState({});
   const [open, setOpen] = useState(null);
+  const [folder, setFolder] = useState("encadernacao");
   const [missing, setMissing] = useState(false);
   const arts = settings.arts || {};
   const etq = settings.etiquetas || {};
@@ -36,7 +45,8 @@ export default function Arts({ settings, saveSettings, setToast }) {
   useEffect(() => { load(); }, []);
 
   async function create() {
-    const { data, error } = await supabase.from("art_galleries").insert({ title: "Nova galeria", position: (gals?.length || 0), mockup: "" }).select().single();
+    const extra = folder === "etiquetas" ? { section: "etiquetas" } : folder === "canecas" ? { mockup: types.find((t) => t.kind === "mug")?.id || "" } : {};
+    const { data, error } = await supabase.from("art_galleries").insert({ title: "Nova galeria", position: (gals?.length || 0), mockup: "", ...extra }).select().single();
     if (error) return setToast(error.message);
     setGals([...gals, data]); setOpen(data);
   }
@@ -45,10 +55,13 @@ export default function Arts({ settings, saveSettings, setToast }) {
     if (error) return setToast(error.message);
     setGals(gals.map((x) => (x.id === g.id ? data : x))); if (msg) setToast(msg);
   }
-  async function move(i, d) {
-    const j = i + d; if (j < 0 || j >= gals.length) return;
-    const n = [...gals]; [n[i], n[j]] = [n[j], n[i]]; setGals(n);
-    await Promise.all(n.map((g, k) => supabase.from("art_galleries").update({ position: k }).eq("id", g.id)));
+  // sobe/desce dentro da pasta aberta (troca com a galeria vizinha da mesma pasta)
+  async function move(g, d) {
+    const inFolder = gals.filter((x) => folderOf(x, types) === folder);
+    const k = inFolder.findIndex((x) => x.id === g.id), other = inFolder[k + d]; if (!other) return;
+    const n = [...gals], a = n.findIndex((x) => x.id === g.id), b = n.findIndex((x) => x.id === other.id);
+    [n[a], n[b]] = [n[b], n[a]]; setGals(n);
+    await Promise.all(n.map((x, i) => supabase.from("art_galleries").update({ position: i }).eq("id", x.id)));
   }
   async function del(g) {
     if (!confirm(`Excluir a galeria “${g.title}” e todas as artes dela?`)) return;
@@ -58,7 +71,9 @@ export default function Arts({ settings, saveSettings, setToast }) {
     setGals(gals.filter((x) => x.id !== g.id)); setToast("Galeria excluída");
   }
 
-  if (open) return <GalleryEditor g={open} types={types} bg={bg} setToast={setToast} onBack={() => { setOpen(null); load(); }} onSaved={(d) => setGals(gals.map((x) => (x.id === d.id ? d : x)))} />;
+  if (open) return <GalleryEditor g={open} gals={gals || []} types={types} bg={bg} setToast={setToast} onBack={() => { setOpen(null); load(); }} onSaved={(d) => setGals(gals.map((x) => (x.id === d.id ? d : x)))} />;
+  const inFolder = (gals || []).filter((g) => folderOf(g, types) === folder);
+  const fInfo = FOLDERS.find((f) => f.id === folder);
 
   return (
     <>
@@ -76,20 +91,33 @@ export default function Arts({ settings, saveSettings, setToast }) {
         <TabTitle value={etq.title || "Artes para etiqueta escolar"} save={(title) => saveSettings({ ...settings, etiquetas: { ...etq, title } })} />
         <p className={etq.enabled ? "ad-muted" : "ad-alert"} style={{ margin: 0 }}>{etq.enabled ? "✔ A aba de etiquetas aparece no catálogo." : "A aba de etiquetas está escondida no catálogo. Ligue a opção acima para mostrar."}</p>
       </Card>
-      <Card title="Galerias" aside={<button className="ad-btn" onClick={create} disabled={missing}>+ Nova galeria</button>}>
-        {gals === null ? <p className="ad-muted">Carregando…</p> : gals.length === 0 ? <p className="ad-muted">Nenhuma galeria ainda.</p> : (
-          <ul className="ad-plist">
-            {gals.map((g, i) => (
+      <div className="ad-folders" role="tablist" aria-label="Pastas de artes">
+        {FOLDERS.map((f) => {
+          const list = (gals || []).filter((g) => folderOf(g, types) === f.id);
+          const n = list.reduce((t, g) => t + (counts[g.id] || 0), 0);
+          return (
+            <button key={f.id} role="tab" aria-selected={folder === f.id} className={`ad-folder${folder === f.id ? " on" : ""}`} onClick={() => setFolder(f.id)}>
+              <span className="ad-folder-ico" aria-hidden="true">📁</span>
+              <strong>{f.name}</strong>
+              <span className="ad-muted">{list.length} galeria(s) · {n} arte(s)</span>
+            </button>
+          );
+        })}
+      </div>
+      <Card title={fInfo.name} desc={fInfo.desc} aside={<button className="ad-btn" onClick={create} disabled={missing}>+ Nova galeria</button>}>
+        {gals === null ? <p className="ad-muted">Carregando…</p> : inFolder.length === 0 ? <p className="ad-muted">Nenhuma galeria nesta pasta ainda.</p> : (
+          <ul className="ad-plist ad-gallist">
+            {inFolder.map((g, i) => (
               <li key={g.id} className={g.published ? "" : "inactive"}>
                 <div className="ad-pinfo">
                   <strong>{g.title}{g.published ? <span className="ad-pill star">Publicada</span> : <span className="ad-pill">Oculta</span>}</strong>
-                  <span className="ad-muted">{g.section === "etiquetas" ? "Etiqueta escolar" : "Artes disponíveis"}{g.grupo ? ` › ${g.grupo}` : ""} · {counts[g.id] || 0} arte(s) — {typeOf(settings, g.mockup)?.name || "sem mockup"}</span>
+                  <span className="ad-muted">{g.grupo ? `${g.grupo} · ` : ""}{counts[g.id] || 0} arte(s) — {typeOf(settings, g.mockup)?.name || "sem mockup"}</span>
                 </div>
                 <div className="ad-pactions">
                   <button className="ad-btn ghost sm" onClick={() => setOpen(g)}>Editar</button>
                   <button className="ad-btn ghost sm" onClick={() => patch(g, { published: !g.published }, g.published ? "Galeria ocultada" : "Galeria publicada")}>{g.published ? "Ocultar" : "Publicar"}</button>
-                  <button className="ad-btn ghost sm" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-                  <button className="ad-btn ghost sm" disabled={i === gals.length - 1} onClick={() => move(i, 1)}>↓</button>
+                  <button className="ad-btn ghost sm" disabled={i === 0} onClick={() => move(g, -1)}>↑</button>
+                  <button className="ad-btn ghost sm" disabled={i === inFolder.length - 1} onClick={() => move(g, 1)}>↓</button>
                   <button className="ad-btn ghost sm danger" onClick={() => del(g)}>Excluir</button>
                 </div>
               </li>
@@ -198,8 +226,9 @@ function MockupTypes({ types, save }) {
   );
 }
 
-function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
+function GalleryEditor({ g, gals, types, bg, setToast, onBack, onSaved }) {
   const [form, setForm] = useState(g);
+  const [moving, setMoving] = useState(null); // arte sendo movida para outra galeria
   const [items, setItems] = useState(null);
   const [busy, setBusy] = useState("");
   const [adjusting, setAdjusting] = useState(null);
@@ -273,6 +302,27 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
     setItems((x) => x.map((i) => (i.id === it.id ? data : i)));
     setToast(published ? "Arte liberada no catálogo" : "Arte retirada do catálogo");
   }
+  // mover a arte para outra galeria (gera o mockup de novo se o tipo de produto for diferente)
+  async function moveTo(it, target) {
+    const tType = types.find((t) => t.id === target.mockup) || null;
+    setBusy("Movendo a arte…");
+    try {
+      // entra no fim da galeria de destino
+      const { data: last } = await supabase.from("art_items").select("position").eq("gallery_id", target.id).order("position", { ascending: false }).limit(1);
+      let fields = { gallery_id: target.id, position: (last?.[0]?.position ?? -1) + 1 };
+      const old = [];
+      if ((target.mockup || "") !== (form.mockup || "")) {
+        const a = await makeAssets(it.original, tType, it.adjust || DEFAULT_ADJUST, bg); // sem tipo = só a arte
+        fields = { ...fields, ...a }; old.push(it.mockup, it.thumb);
+      }
+      const { error } = await supabase.from("art_items").update(fields).eq("id", it.id);
+      if (error) throw error;
+      if (old.length) removeStored(old.filter((u) => u && u !== it.original));
+      setItems((x) => x.filter((i) => i.id !== it.id));
+      setToast(`Arte movida para “${target.title}”`);
+    } catch (e) { setToast("Não foi possível mover: " + (e.message || e)); }
+    setBusy(""); setMoving(null);
+  }
   async function del(it) {
     if (!confirm("Excluir esta arte?")) return;
     await supabase.from("art_items").delete().eq("id", it.id);
@@ -282,6 +332,7 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
 
   return (
     <>
+      {moving && <MoveDialog it={moving} current={g} gals={gals} types={types} onPick={(t) => moveTo(moving, t)} onClose={() => setMoving(null)} />}
       <div className="ad-titlebar">
         <h1 className="ad-h1">{form.title}</h1>
         <button className="ad-btn ghost" onClick={onBack}>← Voltar às galerias</button>
@@ -333,6 +384,7 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
                     : <button className="ad-btn sm" onClick={() => confirm("Liberar esta arte no catálogo para todos os clientes?") && setPub(it, true)}>Liberar no catálogo</button>}
                   <div className="ad-art-actions">
                     <button className="ad-btn ghost sm" onClick={() => setAdjusting(it)} disabled={!!busy}>Ajustar</button>
+                    <button className="ad-btn ghost sm" onClick={() => setMoving(it)} disabled={!!busy}>Mover</button>
                     {type?.kind === "mug" && <button className="ad-btn ghost sm" onClick={() => setSpin({ it, n: i + 1 })} disabled={!!busy}>🎬 Animação</button>}
                     <button className="ad-btn ghost sm" disabled={!!busy} onClick={() => { replaceFor.current = it; replaceInput.current.click(); }}>Substituir</button>
                     <button className="ad-btn ghost sm" disabled={i === 0} onClick={() => move(i, -1)}>←</button>
@@ -476,6 +528,41 @@ function SpinVideo({ item, n, type, bg, onClose }) {
           {state === "feito" && navigator.canShare?.({ files: [video.file] }) && <button className="ad-btn" onClick={share}>Enviar (WhatsApp…)</button>}
           {state === "feito" && <button className="ad-btn" onClick={download}>Baixar vídeo</button>}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// escolher a galeria de destino, separada pelas pastas do painel
+function MoveDialog({ it, current, gals, types, onPick, onClose }) {
+  const [q, setQ] = useState("");
+  const n = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const others = gals.filter((x) => x.id !== current.id && (!q || n(x.title).includes(n(q))));
+  return (
+    <div className="ad-modal crop" role="dialog" aria-label="Mover arte" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="crop-panel" style={{ maxWidth: 520, maxHeight: "calc(100vh - 2rem)", overflow: "auto" }}>
+        <h2>Mover arte para outra galeria</h2>
+        <div className="ad-move-head">
+          <img src={it.thumb || it.mockup || it.original} alt="" />
+          <p className="ad-muted">{it.name || "Arte"} — hoje em “{current.title}”. Se a galeria de destino for de outro tipo de produto, o mockup é gerado de novo.</p>
+        </div>
+        <input className="ad-input" placeholder="Buscar galeria" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        {FOLDERS.map((f) => {
+          const list = others.filter((x) => folderOf(x, types) === f.id);
+          if (!list.length) return null;
+          return (
+            <div key={f.id}>
+              <p className="ad-move-folder">📁 {f.name}</p>
+              <ul className="sv-picklist">
+                {list.map((x) => (
+                  <li key={x.id}><button onClick={() => onPick(x)}><strong style={{ gridColumn: "1 / 3" }}>{x.title}</strong><span className="ad-muted" style={{ gridColumn: "1 / 3" }}>{types.find((t) => t.id === x.mockup)?.name || "sem mockup"}{x.published ? "" : " · oculta"}</span></button></li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+        {!others.length && <p className="ad-muted">Nenhuma outra galeria encontrada.</p>}
+        <div className="ad-row end"><button className="ad-btn ghost" onClick={onClose}>Cancelar</button></div>
       </div>
     </div>
   );
