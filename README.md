@@ -52,3 +52,9 @@ Rode **uma vez** `supabase/migration_recibos_gestao.sql` no SQL Editor (pode rod
 - `admin_settings` — dados do rodapé do recibo (não ficam públicos).
 
 O faturamento da Gestão de vendas é a soma dos pedidos não cancelados. O site não registra pagamentos, então esse valor não é o valor recebido.
+
+## Artes para etiqueta escolar
+Rode **uma vez** `supabase/migration_etiquetas.sql` no SQL Editor. Ele cria a coluna `section` nas galerias de artes e `name` nas artes.
+- Em **Painel → Artes disponíveis**, cada galeria tem o campo **“Aparece na aba”**: *Artes disponíveis* ou *Artes para etiqueta escolar*.
+- A aba de etiquetas (`/etiquetas`) é ligada no card **“Aba Artes para etiqueta escolar”** da mesma tela.
+- Quando a arte tem nome, ele aparece na legenda e no arquivo baixado no lugar de “Modelo 01”.

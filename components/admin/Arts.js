@@ -22,6 +22,7 @@ export default function Arts({ settings, saveSettings, setToast }) {
   const [open, setOpen] = useState(null);
   const [missing, setMissing] = useState(false);
   const arts = settings.arts || {};
+  const etq = settings.etiquetas || {};
   const types = settings.mockups || DEFAULT_MOCKUPS;
   const bg = arts.bg || null;
 
@@ -70,6 +71,11 @@ export default function Arts({ settings, saveSettings, setToast }) {
           value={arts.watermark || settings.name || ""} save={(watermark) => saveSettings({ ...settings, arts: { ...arts, watermark } })} />
         <p className={arts.enabled ? "ad-muted" : "ad-alert"} style={{ margin: 0 }}>{arts.enabled ? "✔ A aba aparece no catálogo, ao lado das categorias." : "A aba está escondida no catálogo. Ligue a opção acima para mostrar."}</p>
       </Card>
+      <Card title="Aba “Artes para etiqueta escolar”" desc="Aba separada no catálogo, só com as galerias marcadas como “Etiqueta escolar” (ex.: Menino, Menina, Futebol).">
+        <Toggle label="Mostrar a aba de etiquetas no catálogo" checked={!!etq.enabled} onChange={(v) => saveSettings({ ...settings, etiquetas: { ...etq, enabled: v } })} />
+        <TabTitle value={etq.title || "Artes para etiqueta escolar"} save={(title) => saveSettings({ ...settings, etiquetas: { ...etq, title } })} />
+        <p className={etq.enabled ? "ad-muted" : "ad-alert"} style={{ margin: 0 }}>{etq.enabled ? "✔ A aba de etiquetas aparece no catálogo." : "A aba de etiquetas está escondida no catálogo. Ligue a opção acima para mostrar."}</p>
+      </Card>
       <Card title="Galerias" aside={<button className="ad-btn" onClick={create} disabled={missing}>+ Nova galeria</button>}>
         {gals === null ? <p className="ad-muted">Carregando…</p> : gals.length === 0 ? <p className="ad-muted">Nenhuma galeria ainda.</p> : (
           <ul className="ad-plist">
@@ -77,7 +83,7 @@ export default function Arts({ settings, saveSettings, setToast }) {
               <li key={g.id} className={g.published ? "" : "inactive"}>
                 <div className="ad-pinfo">
                   <strong>{g.title}{g.published ? <span className="ad-pill star">Publicada</span> : <span className="ad-pill">Oculta</span>}</strong>
-                  <span className="ad-muted">{counts[g.id] || 0} arte(s) — {typeOf(settings, g.mockup)?.name || "sem mockup"}</span>
+                  <span className="ad-muted">{g.section === "etiquetas" ? "Etiqueta escolar" : "Artes disponíveis"} · {counts[g.id] || 0} arte(s) — {typeOf(settings, g.mockup)?.name || "sem mockup"}</span>
                 </div>
                 <div className="ad-pactions">
                   <button className="ad-btn ghost sm" onClick={() => setOpen(g)}>Editar</button>
@@ -209,7 +215,7 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
   })(); }, [g.id]);
 
   async function saveInfo(extra = {}) {
-    const fields = { title: form.title.trim() || "Galeria", description: form.description, note: form.note, mockup: form.mockup, published: form.published, ...extra };
+    const fields = { title: form.title.trim() || "Galeria", description: form.description, note: form.note, mockup: form.mockup, published: form.published, ...(form.section ? { section: form.section } : {}), ...extra };
     const { data, error } = await supabase.from("art_galleries").update(fields).eq("id", g.id).select().single();
     if (error) return setToast(error.message);
     setForm(data); onSaved(data); setToast("Galeria salva");
@@ -286,6 +292,14 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
         <Field label="Observação para o cliente" hint="Aparece em destaque na galeria. Ex.: escolha seu modelo, tire um print e envie pelo WhatsApp.">
           <textarea rows={3} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
         </Field>
+        {form.section !== undefined && (
+          <Field label="Aparece na aba">
+            <select value={form.section || "artes"} onChange={(e) => setForm({ ...form, section: e.target.value })}>
+              <option value="artes">Artes disponíveis</option>
+              <option value="etiquetas">Artes para etiqueta escolar</option>
+            </select>
+          </Field>
+        )}
         <Field label="Tipo de produto (mockup)">
           <select value={form.mockup} onChange={(e) => setForm({ ...form, mockup: e.target.value })}>
             <option value="">Sem mockup (mostrar só a arte)</option>
@@ -308,7 +322,7 @@ function GalleryEditor({ g, types, bg, setToast, onBack, onSaved }) {
               {items.map((it, i) => (
                 <div key={it.id} className="ad-art">
                   <img src={it.thumb || it.mockup || it.original} alt="" loading="lazy" />
-                  <span className="ad-muted">Modelo {String(i + 1).padStart(2, "0")} {it.published ? <span className="ad-pill star">No catálogo</span> : <span className="ad-pill">Rascunho</span>}</span>
+                  <span className="ad-muted">{it.name || `Modelo ${String(i + 1).padStart(2, "0")}`} {it.published ? <span className="ad-pill star">No catálogo</span> : <span className="ad-pill">Rascunho</span>}</span>
                   {it.published
                     ? <button className="ad-btn ghost sm" onClick={() => setPub(it, false)}>Retirar do catálogo</button>
                     : <button className="ad-btn sm" onClick={() => confirm("Liberar esta arte no catálogo para todos os clientes?") && setPub(it, true)}>Liberar no catálogo</button>}
