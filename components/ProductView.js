@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import ArtPicker from "./ArtPicker";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import MioloViewer from "./MioloViewer";
@@ -28,7 +29,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [txt, setTxt] = useState({});         // texto de opção adicional "g-c"
   const [mode, setMode] = useState({});       // campo -> "single" | "each"
   const [cf, setCf] = useState({});           // "campo-unidade" -> texto
-  const [perso, setPerso] = useState("");     // frase ou nome para personalização (opcional, todos os produtos)
+  const [perso, setPerso] = useState("");
+  const artFolder = p.specs?.art_folder || "";
+  const [art, setArt] = useState(null);       // arte escolhida (opcional)
+  const [artOpen, setArtOpen] = useState(false);     // frase ou nome para personalização (opcional, todos os produtos)
   const [qty, setQty] = useState(1);
   const [err, setErr] = useState("");
   const [added, setAdded] = useState(false);
@@ -92,6 +96,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       else vals.forEach((v, u) => v && lines.push(`${f.label} — unidade ${u + 1}: ${v}`));
     });
     if (miolo) lines.push(`Miolo: ${[miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
+    if (art) lines.push(`Arte: ${art.label} (${art.gallery})`);
     const per = perso.split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" / ");
     if (per) lines.push(`Personalização: ${per}`);
     const key = JSON.stringify([p.id, lines]);
@@ -244,6 +249,31 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
               </fieldset>
             );
           })}
+
+          {artFolder && (
+            <fieldset className="pick">
+              <legend>Arte <em>(opcional)</em></legend>
+              {art ? (
+                <div className="art-chosen">
+                  <img src={art.thumb} alt="" />
+                  <div>
+                    <strong>{art.label}</strong>
+                    <small>{art.gallery}</small>
+                    <div className="art-chosen-btns">
+                      <button type="button" className="link-btn" onClick={() => setArtOpen(true)}>Trocar</button>
+                      <button type="button" className="link-btn" onClick={() => { setArt(null); setAdded(false); }}>Remover</button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="hint">Escolha um dos nossos modelos. Não achou o que queria? Pode deixar em branco e combinar a arte com a gente pelo WhatsApp.</p>
+                  <button type="button" className="art-open" onClick={() => setArtOpen(true)}>🎨 Ver artes disponíveis</button>
+                </>
+              )}
+            </fieldset>
+          )}
+          {artOpen && <ArtPicker folder={artFolder} types={s.mockups} onClose={() => setArtOpen(false)} onPick={(a) => { setArt(a); setArtOpen(false); setErr(""); setAdded(false); }} />}
 
           <fieldset className="pick">
             <legend>Frase ou nome para personalização <em>(opcional)</em></legend>

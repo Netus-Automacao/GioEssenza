@@ -979,3 +979,40 @@ textarea.opt-input{resize:vertical;min-height:3.2rem;font:inherit;line-height:1.
 .ad-move-head img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}
 .ad-move-head p{margin:0;font-size:.88rem}
 .ad-move-folder{margin:.6rem 0 .4rem;font-weight:600}
+
+/* produto: escolher a arte */
+.art-open{width:100%;padding:.8rem 1rem;border-radius:12px;border:1.5px dashed color-mix(in srgb,var(--primary) 55%,transparent);background:color-mix(in srgb,var(--primary) 6%,#fff);color:var(--title);font:inherit;font-weight:600;cursor:pointer}
+.art-open:hover{border-style:solid}
+.art-chosen{display:flex;gap:.8rem;align-items:center;padding:.6rem;border-radius:12px;border:1.5px solid var(--primary);background:color-mix(in srgb,var(--primary) 6%,#fff)}
+.art-chosen img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:#fff;flex:none}
+.art-chosen strong{display:block;color:var(--title)}
+.art-chosen small{display:block;opacity:.75}
+.art-chosen-btns{display:flex;gap:1rem;margin-top:.3rem}
+.apk{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column}
+.apk-bar{display:flex;justify-content:space-between;align-items:center;padding:.8rem 1rem;border-bottom:1px solid color-mix(in srgb,var(--text) 12%,transparent);color:var(--title)}
+.apk-bar strong{font-family:var(--f-display);font-weight:var(--title-weight);font-size:1.1rem}
+.apk-back,.apk-x{background:none;border:0;font:inherit;font-weight:600;color:var(--title);cursor:pointer;padding:.3rem .4rem}
+.apk-x{font-size:1.15rem}
+.apk-search{padding:.8rem 1rem .4rem}
+.apk-search input{width:100%;box-sizing:border-box;padding:.75rem 1rem;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--primary) 35%,transparent);background:#fff;font:inherit;color:var(--text);outline:none}
+.apk-search input:focus{border-color:var(--primary)}
+.apk-body{flex:1;overflow:auto;padding:.6rem 1rem 2rem;max-width:64rem;width:100%;margin:0 auto;box-sizing:border-box}
+.apk-hint{text-align:center;opacity:.75;margin:2rem 0}
+.apk-group h3{font-family:var(--f-display);font-weight:var(--title-weight);color:var(--title);font-size:1rem;margin:1.1rem 0 .5rem}
+.apk-gal{display:flex;justify-content:space-between;width:100%;text-align:left;padding:.85rem 1rem;margin-bottom:.5rem;border-radius:12px;border:1px solid color-mix(in srgb,var(--text) 12%,transparent);background:#fff;font:inherit;color:var(--text);cursor:pointer}
+.apk-gal:hover{border-color:var(--primary)}
+.apk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-top:.4rem}
+@media(min-width:600px){.apk-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:900px){.apk-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.apk-art{display:flex;flex-direction:column;padding:0;border:0;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer;font:inherit;color:var(--text);text-align:left;box-shadow:0 2px 8px color-mix(in srgb,var(--text) 10%,transparent)}
+.apk-art img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;display:block}
+.apk-art span{padding:.35rem .45rem .45rem;display:flex;flex-direction:column}
+.apk-art strong{font-size:.78rem;line-height:1.25}
+.apk-art small{font-size:.7rem;opacity:.7}
+.apk-zoom{position:fixed;inset:0;z-index:81;background:rgba(20,20,20,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;padding:1rem}
+.apk-zoom img{max-width:min(92vw,560px);max-height:62vh;object-fit:contain;border-radius:10px;background:#fff}
+.apk-zoom p{color:#fff;margin:0;text-align:center}
+.apk-zoom-btns{display:flex;gap:.6rem}
+.apk-choose,.apk-ghost{padding:.8rem 1.3rem;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;border:0}
+.apk-choose{background:var(--primary);color:var(--on-primary,#fff)}
+.apk-ghost{background:#fff;color:#222}
