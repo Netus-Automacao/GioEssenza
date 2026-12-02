@@ -1062,3 +1062,6 @@ button.choice-row:hover{border-color:var(--primary)}
 .apk-art.strip{flex:0 0 6.6rem;scroll-snap-align:start}
 .apk-more{flex:0 0 5rem;border-radius:10px;border:1px dashed color-mix(in srgb,var(--primary) 45%,transparent);background:#fff;font:inherit;font-weight:700;color:var(--primary);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .apk-more small{font-weight:400;font-size:.72rem}
+/* cartões de galeria como botão (escolha da arte no produto) */
+button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+.apk-arts{padding-top:.2rem}

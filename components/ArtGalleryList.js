@@ -1,7 +1,8 @@
 import Link from "next/link";
 
-// lista de galerias agrupadas por "grupo" (título por grupo); galerias sem grupo ficam por último, sem título
-export default function ArtGalleryList({ gals, unit = "modelo(s)", plain = false }) {
+// lista de galerias agrupadas por "grupo" (título por grupo); galerias sem grupo ficam por último, sem título.
+// Com onOpen, os cartões viram botões (usado na escolha da arte dentro da página do produto).
+export default function ArtGalleryList({ gals, unit = "modelo(s)", plain = false, onOpen }) {
   const groups = [];
   for (const g of gals) {
     const name = (g.grupo || "").trim();
@@ -16,15 +17,20 @@ export default function ArtGalleryList({ gals, unit = "modelo(s)", plain = false
     <div key={grp.name || "_"} className="art-group">
       {titled && <h2 className="art-group-title">{grp.name || "Mais artes"}</h2>}
       <div className="art-gals">
-        {grp.items.map((g) => (
-          <Link key={g.id} href={`/artes/${g.id}`} className="art-gal">
-            <div className={`art-gal-covers n${Math.min(g.covers.length, 4)}`}>
-              {g.covers.length ? g.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" />) : <span className="ph">{g.title.charAt(0)}</span>}
-            </div>
-            <strong>{g.title}</strong>
-            <span>{g.count} {unit}</span>
-          </Link>
-        ))}
+        {grp.items.map((g) => {
+          const inner = (
+            <>
+              <div className={`art-gal-covers n${Math.min(g.covers.length, 4)}`}>
+                {g.covers.length ? g.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" />) : <span className="ph">{g.title.charAt(0)}</span>}
+              </div>
+              <strong>{g.title}</strong>
+              <span>{g.count} {unit}</span>
+            </>
+          );
+          return onOpen
+            ? <button key={g.id} type="button" className="art-gal" onClick={() => onOpen(g)}>{inner}</button>
+            : <Link key={g.id} href={`/artes/${g.id}`} className="art-gal">{inner}</Link>;
+        })}
       </div>
     </div>
   ));

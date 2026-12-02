@@ -1,14 +1,15 @@
 "use client";
-/* Escolher a arte numa tela própria, por cima do produto: galerias da pasta ligada ao produto,
-   cada uma com uma faixa de miniaturas (desliza para o lado) e "Ver todas"; busca no topo;
-   toque na arte → amplia → "Escolher esta arte". */
+/* Escolher a arte numa tela própria, por cima do produto: as galerias da pasta ligada ao produto
+   aparecem como na página "Artes disponíveis" (cartões com 4 miniaturas, agrupados por título);
+   toque na galeria → todas as artes dela → toque na arte → amplia → "Escolher esta arte".
+   Busca no topo. */
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { folderOf } from "@/lib/artFolders";
+import ArtGalleryList from "./ArtGalleryList";
 
 const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const label = (it, i) => it.name || `Modelo ${String(i + 1).padStart(2, "0")}`;
-const STRIP = 10; // miniaturas por faixa
 
 export default function ArtPicker({ folder, types, onPick, onClose }) {
   const [gals, setGals] = useState(null);
@@ -40,18 +41,16 @@ export default function ArtPicker({ folder, types, onPick, onClose }) {
     (items || []).forEach((it) => { (m[it.gallery_id] ||= []).push(it); });
     return m;
   }, [items]);
-  const groups = useMemo(() => {
-    const m = new Map();
-    (gals || []).filter((g) => byGal[g.id]?.length).forEach((g) => { const k = (g.grupo || "").trim(); if (!m.has(k)) m.set(k, []); m.get(k).push(g); });
-    return [...m.entries()];
-  }, [gals, byGal]);
+  // cartões das galerias (mesmo formato da página "Artes disponíveis")
+  const cards = useMemo(() => (gals || []).filter((g) => byGal[g.id]?.length)
+    .map((g) => ({ ...g, count: byGal[g.id].length, covers: byGal[g.id].slice(0, 4).map((it) => it.thumb || it.mockup).filter(Boolean) })), [gals, byGal]);
 
   const all = useMemo(() => (gals || []).flatMap((g) => (byGal[g.id] || []).map((it, i) => ({ it, i, g }))), [gals, byGal]);
   const hits = t ? all.filter(({ it, i, g }) => norm(`${label(it, i)} ${g.title} ${g.grupo || ""}`).includes(t)).slice(0, 120) : [];
   const galList = gal ? (byGal[gal.id] || []).map((it, i) => ({ it, i, g: gal })) : [];
 
-  const Thumb = ({ x, strip }) => (
-    <button className={`apk-art${strip ? " strip" : ""}`} onClick={() => setZoom(x)}>
+  const Thumb = ({ x }) => (
+    <button className="apk-art" onClick={() => setZoom(x)}>
       <img src={x.it.thumb || x.it.mockup} alt="" loading="lazy" decoding="async" />
       <span><strong>{label(x.it, x.i)}</strong>{t && !gal && <small>{x.g.title}</small>}</span>
     </button>
@@ -60,7 +59,7 @@ export default function ArtPicker({ folder, types, onPick, onClose }) {
   return (
     <div className="apk" role="dialog" aria-modal="true" aria-label="Escolher a arte">
       <div className="apk-bar">
-        {gal ? <button className="apk-back" onClick={() => setGal(null)}>‹ Todas as galerias</button>
+        {gal ? <button className="apk-back" onClick={() => setGal(null)}>‹ Galerias</button>
           : <button className="apk-back" onClick={onClose}>‹ Voltar ao produto</button>}
         <button className="apk-x" onClick={onClose} aria-label="Fechar">✕</button>
       </div>
@@ -79,26 +78,12 @@ export default function ArtPicker({ folder, types, onPick, onClose }) {
           ) : t ? (
             hits.length ? <div className="apk-grid">{hits.map((x) => <Thumb key={x.it.id} x={x} />)}</div>
               : <p className="apk-hint">Nada encontrado para “{q}”. Tente outra palavra.</p>
-          ) : !groups.length ? <p className="apk-hint">Ainda não há artes para este produto.</p> : groups.map(([name, list]) => (
-            <section key={name || "_"} className="apk-group">
-              {groups.length > 1 && <h3>{name || "Mais artes"}</h3>}
-              {list.map((g) => {
-                const arr = byGal[g.id];
-                return (
-                  <div key={g.id} className="apk-galrow">
-                    <div className="apk-galhead">
-                      <strong>{g.title}</strong>
-                      <button onClick={() => setGal(g)}>Ver todas ({arr.length}) ›</button>
-                    </div>
-                    <div className="apk-strip">
-                      {arr.slice(0, STRIP).map((it, i) => <Thumb key={it.id} x={{ it, i, g }} strip />)}
-                      {arr.length > STRIP && <button className="apk-more" onClick={() => setGal(g)}>+{arr.length - STRIP}<small>ver todas</small></button>}
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
-          ))}
+          ) : !cards.length ? <p className="apk-hint">Ainda não há artes para este produto.</p> : (
+            <div className="arts apk-arts">
+              <p className="apk-hint left">Toque numa galeria para ver as artes e escolher a sua.</p>
+              <ArtGalleryList gals={cards} onOpen={(g) => { setGal(g); document.querySelector(".apk-body")?.scrollTo(0, 0); }} />
+            </div>
+          )}
       </div>
       {zoom && (
         <div className="apk-zoom" onClick={() => setZoom(null)}>
