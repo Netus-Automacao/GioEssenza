@@ -1016,3 +1016,49 @@ textarea.opt-input{resize:vertical;min-height:3.2rem;font:inherit;line-height:1.
 .apk-choose,.apk-ghost{padding:.8rem 1.3rem;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;border:0}
 .apk-choose{background:var(--primary);color:var(--on-primary,#fff)}
 .apk-ghost{background:#fff;color:#222}
+
+/* página do produto mais limpa: foto menor, "Personalize o seu pedido", descrição recolhida */
+.gallery-main{width:min(100%,calc(42vh * .75));margin:0 auto}
+.thumbs{display:flex;justify-content:center;flex-wrap:wrap;gap:.45rem}
+.thumbs button{width:52px;height:auto}
+@media(min-width:820px){.prod{grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:3rem}.gallery-main{width:min(100%,420px,calc(70vh * .75))}}
+.prod-info .perso-title{font-size:1.15rem;margin:2rem 0 0;padding-top:1.2rem;border-top:1px solid var(--line);color:var(--title)}
+.prod-info .pick{margin-top:1.1rem}
+.prod-info .pick legend{margin-bottom:.55rem}
+.prod-info .pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
+.prod-info .pills button{flex-direction:column;align-items:flex-start;justify-content:center;padding:.7rem .85rem;gap:.15rem;text-align:left}
+.choice-row{display:flex;align-items:center;gap:.75rem;width:100%;margin-top:.8rem;padding:.75rem .9rem;border-radius:14px;border:1px solid var(--line);background:#fff;font:inherit;color:var(--text);text-align:left;cursor:pointer;box-sizing:border-box}
+button.choice-row:hover{border-color:var(--primary)}
+.choice-row strong{flex:1;font-weight:600;color:var(--title)}
+.choice-row.done{border:1.5px solid var(--primary);background:color-mix(in srgb,var(--primary) 6%,#fff);cursor:default}
+.choice-row.done img{width:52px;height:52px;object-fit:cover;border-radius:8px;background:#fff;flex:none}
+.choice-row.done div{flex:1;min-width:0}
+.choice-row.done small{display:block;font-size:.8rem;opacity:.75}
+.choice-row.need{border:2px solid #B4532A;background:#FBEFEA}
+.choice-ico{font-size:1.25rem;flex:none}
+.choice-go{font-size:1.3rem;opacity:.55}
+.choice-acts{display:flex;gap:.8rem}
+.tag{font-size:.72rem;padding:.15rem .55rem;border-radius:999px;background:color-mix(in srgb,var(--primary) 12%,#fff);color:var(--title);white-space:nowrap}
+.tag.req{background:#F6E7E2;color:#8A3B26}
+.pick.perso{margin-top:1.1rem}
+.prazo-line{margin:1.2rem 0 0;font-size:.92rem}
+.prazo-line small{display:block;font-size:.8rem;opacity:.7;margin-top:.15rem}
+.pdetails{margin-top:1.2rem;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 1rem}
+.pdetails summary{cursor:pointer;padding:.9rem 0;font-weight:600;color:var(--title);list-style:none;display:flex;justify-content:space-between}
+.pdetails summary::-webkit-details-marker{display:none}
+.pdetails summary::after{content:"▾";opacity:.6}
+.pdetails[open] summary::after{content:"▴"}
+.pdetails[open]{padding-bottom:1rem}
+.pdetails .pdesc{margin-top:0;padding-top:.6rem}
+/* telas de escolha: faixas de miniaturas */
+.apk-title{font-size:1.15rem;color:var(--title);margin:.4rem 0 .6rem}
+.apk-title small{font-weight:400;opacity:.6;font-size:.85rem}
+.apk-hint.left{text-align:left;margin:0 0 1rem}
+.apk-galrow{margin:.4rem 0 1.1rem}
+.apk-galhead{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.45rem}
+.apk-galhead strong{font-weight:600}
+.apk-galhead button{background:none;border:0;font:inherit;font-size:.86rem;color:var(--primary);font-weight:600;cursor:pointer;white-space:nowrap;padding:0}
+.apk-strip{display:flex;gap:.5rem;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:.35rem;-webkit-overflow-scrolling:touch}
+.apk-art.strip{flex:0 0 6.6rem;scroll-snap-align:start}
+.apk-more{flex:0 0 5rem;border-radius:10px;border:1px dashed color-mix(in srgb,var(--primary) 45%,transparent);background:#fff;font:inherit;font-weight:700;color:var(--primary);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.apk-more small{font-weight:400;font-size:.72rem}

@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import ArtPicker from "./ArtPicker";
+import MioloPicker from "./MioloPicker";
+import { usePickerBack, closePicker } from "./usePickerBack";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import MioloViewer from "./MioloViewer";
 import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE } from "@/lib/data";
 import { addToCart } from "@/lib/cart";
 import { logView } from "@/lib/track";
@@ -32,7 +33,11 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [perso, setPerso] = useState("");
   const artFolder = p.specs?.art_folder || "";
   const [art, setArt] = useState(null);       // arte escolhida (opcional)
-  const [artOpen, setArtOpen] = useState(false);     // frase ou nome para personalização (opcional, todos os produtos)
+  const [artOpen, setArtOpen] = useState(false);
+  const [mioloOpen, setMioloOpen] = useState(false);
+  const [need, setNeed] = useState("");       // destaca a linha que falta (ex.: miolo)
+  usePickerBack(artOpen, () => setArtOpen(false));
+  usePickerBack(mioloOpen, () => setMioloOpen(false));     // frase ou nome para personalização (opcional, todos os produtos)
   const [qty, setQty] = useState(1);
   const [err, setErr] = useState("");
   const [added, setAdded] = useState(false);
@@ -40,7 +45,6 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const mioloCat = p.specs?.miolo_cat || "";
   const [miolos, setMiolos] = useState([]);
   const [miolo, setMiolo] = useState(null);
-  const [mView, setMView] = useState(null);
   useEffect(() => {
     if (!mioloCat) return;
     supabase.from("miolos").select("id,product,subtype,name,description,pages").eq("product", mioloCat).eq("published", true)
@@ -77,7 +81,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       if (!fields[fi].required) continue;
       for (let u = 0; u < units(fi); u++) if (!String(cf[`${fi}-${u}`] || "").trim()) return setErr(`Preencha “${fields[fi].label}”${units(fi) > 1 ? ` da unidade ${u + 1}` : ""}.`);
     }
-    if (miolos.length && !miolo) return setErr("Escolha o miolo.");
+    if (miolos.length && !miolo) {
+      setNeed("miolo"); document.getElementById("row-miolo")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return setErr("Escolha o miolo.");
+    }
     if (max != null && qty > max) return setErr(`Só há ${max} disponível(is).`);
 
     const lines = [];
@@ -151,28 +158,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           </div>
           {!available && <p className="unavail">Produto indisponível no momento.</p>}
 
-          {miolos.length > 0 && (
-            <fieldset className="pick">
-              <legend>Miolo</legend>
-              <p className="hint">Toque em “Folhear” para ver as páginas por dentro e depois escolha o seu.</p>
-              <div className="mi-pick">
-                {miolos.map((m) => (
-                  <div key={m.id} className={`mi-opt${miolo?.id === m.id ? " on" : ""}`}>
-                    <button className="mi-opt-cover" onClick={() => setMView(m)} aria-label={`Folhear ${m.name}`}>{m.pages?.[0] ? <img src={m.pages[0].thumb} alt="" draggable={false} /> : "📄"}</button>
-                    <div>
-                      {m.subtype && <small>{m.subtype}</small>}
-                      <strong>{m.name}</strong>
-                      <div className="mi-opt-btns">
-                        <button className="link-btn" onClick={() => setMView(m)}>Folhear</button>
-                        <button className={`mi-choose${miolo?.id === m.id ? " on" : ""}`} onClick={() => { setMiolo(m); setErr(""); setAdded(false); }}>{miolo?.id === m.id ? "✓ Escolhido" : "Escolher"}</button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {mView && <MioloViewer miolo={mView} onClose={() => setMView(null)} onChoose={(m) => { setMiolo(m); setMView(null); setErr(""); setAdded(false); }} />}
+          <h2 className="perso-title">Personalize o seu pedido</h2>
           {kits.length > 1 && (
             <fieldset className="pick">
               <legend>Quantidade do kit</legend>
@@ -250,34 +236,47 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             );
           })}
 
-          {artFolder && (
-            <fieldset className="pick">
-              <legend>Arte <em>(opcional)</em></legend>
-              {art ? (
-                <div className="art-chosen">
-                  <img src={art.thumb} alt="" />
-                  <div>
-                    <strong>{art.label}</strong>
-                    <small>{art.gallery}</small>
-                    <div className="art-chosen-btns">
-                      <button type="button" className="link-btn" onClick={() => setArtOpen(true)}>Trocar</button>
-                      <button type="button" className="link-btn" onClick={() => { setArt(null); setAdded(false); }}>Remover</button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <p className="hint">Escolha um dos nossos modelos. Não achou o que queria? Pode deixar em branco e combinar a arte com a gente pelo WhatsApp.</p>
-                  <button type="button" className="art-open" onClick={() => setArtOpen(true)}>🎨 Ver artes disponíveis</button>
-                </>
-              )}
-            </fieldset>
+          {miolos.length > 0 && (
+            miolo ? (
+              <div id="row-miolo" className="choice-row done">
+                {miolo.pages?.[0] ? <img src={miolo.pages[0].thumb} alt="" /> : <span className="choice-ico" aria-hidden="true">📄</span>}
+                <div><strong>{miolo.name}</strong><small>Miolo{miolo.subtype ? ` · ${miolo.subtype}` : ""}</small></div>
+                <button type="button" className="link-btn" onClick={() => setMioloOpen(true)}>Trocar</button>
+              </div>
+            ) : (
+              <button id="row-miolo" type="button" className={`choice-row${need === "miolo" ? " need" : ""}`} onClick={() => setMioloOpen(true)}>
+                <span className="choice-ico" aria-hidden="true">📄</span>
+                <strong>Escolher o miolo</strong>
+                <span className="tag req">obrigatório</span><span className="choice-go" aria-hidden="true">›</span>
+              </button>
+            )
           )}
-          {artOpen && <ArtPicker folder={artFolder} types={s.mockups} onClose={() => setArtOpen(false)} onPick={(a) => { setArt(a); setArtOpen(false); setErr(""); setAdded(false); }} />}
+          {mioloOpen && <MioloPicker miolos={miolos} chosen={miolo} mark={s.arts?.watermark || ""} onClose={closePicker}
+            onPick={(m) => { setMiolo(m); setNeed(""); setErr(""); setAdded(false); closePicker(); }} />}
 
-          <fieldset className="pick">
-            <legend>Frase ou nome para personalização <em>(opcional)</em></legend>
-            <p className="hint">Se quiser, escreva o nome, uma frase ou a data do evento que deve ir no produto.</p>
+          {artFolder && (
+            art ? (
+              <div className="choice-row done">
+                <img src={art.thumb} alt="" />
+                <div><strong>{art.label}</strong><small>Arte da capa · {art.gallery}</small></div>
+                <span className="choice-acts">
+                  <button type="button" className="link-btn" onClick={() => setArtOpen(true)}>Trocar</button>
+                  <button type="button" className="link-btn" onClick={() => { setArt(null); setAdded(false); }}>Remover</button>
+                </span>
+              </div>
+            ) : (
+              <button type="button" className="choice-row" onClick={() => setArtOpen(true)}>
+                <span className="choice-ico" aria-hidden="true">🎨</span>
+                <strong>Escolher a arte da capa</strong>
+                <span className="tag">opcional</span><span className="choice-go" aria-hidden="true">›</span>
+              </button>
+            )
+          )}
+          {artOpen && <ArtPicker folder={artFolder} types={s.mockups} onClose={closePicker}
+            onPick={(a) => { setArt(a); setErr(""); setAdded(false); closePicker(); }} />}
+
+          <fieldset className="pick perso">
+            <legend>Nome ou frase para personalização <em>(opcional)</em></legend>
             <textarea className="opt-input" rows={2} maxLength={300} value={perso} placeholder="Ex.: Maria Clara · 1 aninho · 15/03"
               onChange={(e) => { setPerso(e.target.value); setErr(""); setAdded(false); }} />
             {perso.length > 240 && <small className="count">{perso.length}/300</small>}
@@ -304,16 +303,21 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             </div>
           )}
 
-          {filled(p.specs?.prazo) && <div className="important prazo"><strong>Prazo de confecção</strong><p>{p.specs.prazo}</p><p className="hint">{PRAZO_NOTE}</p></div>}
-          {p.description && <div className="pdesc">{p.description.split("\n").map((l, i) => <p key={i}>{l}</p>)}</div>}
-          {specs.length > 0 && (
-            <dl className="specs">
-              {specs.map((sec) => (
-                <div key={sec.title}><dt>{sec.title}</dt>{sec.items.map((it, i) => <dd key={i}>{it}</dd>)}</div>
-              ))}
-            </dl>
+          {filled(p.specs?.prazo) && <p className="prazo-line">⏱ Prazo de confecção: <strong>{p.specs.prazo}</strong><small>{PRAZO_NOTE}</small></p>}
+          {(p.description || specs.length > 0 || importantText(p)) && (
+            <details className="pdetails">
+              <summary>Ver descrição completa do produto</summary>
+              {p.description && <div className="pdesc">{p.description.split("\n").map((l, i) => <p key={i}>{l}</p>)}</div>}
+              {specs.length > 0 && (
+                <dl className="specs">
+                  {specs.map((sec) => (
+                    <div key={sec.title}><dt>{sec.title}</dt>{sec.items.map((it, i) => <dd key={i}>{it}</dd>)}</div>
+                  ))}
+                </dl>
+              )}
+              {importantText(p) && <div className="important"><strong>Importante</strong><p>{importantText(p)}</p></div>}
+            </details>
           )}
-          {importantText(p) && <div className="important"><strong>Importante</strong><p>{importantText(p)}</p></div>}
         </div>
       </article>
     </main>
