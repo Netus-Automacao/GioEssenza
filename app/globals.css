@@ -1093,3 +1093,6 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 .mi-step.l2 .mi-step-body{padding:.8rem}
 .mi-step.l2 .mi-card{box-shadow:0 2px 10px color-mix(in srgb,var(--text) 8%,transparent)}
 @media(max-width:520px){.mi-step-body{padding:.7rem}.mi-step.l2 .mi-step-body{padding:.6rem}}
+/* Artes disponíveis: escolha entre Capas, Miolos e Etiquetas */
+.hub-gals{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));max-width:760px}
+.hub-gal strong{font-size:1.15rem}
