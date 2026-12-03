@@ -1108,3 +1108,4 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 .mi-step.l3 .mi-step-btn i{width:1.6rem;height:1.6rem;font-size:1rem}
 .mi-step.l3 .mi-step-body{padding:.6rem}
 .mi-step.l2 .mi-step-body>.mi-hint{margin-top:0}
+.ad-num{display:inline-block;min-width:2.1em;margin-right:.45rem;padding:.05rem .35rem;border-radius:6px;background:#eee8dc;color:#5b5b3a;font-size:.85em;font-variant-numeric:tabular-nums;text-align:center}

@@ -101,11 +101,11 @@ export default function Miolos({ settings, saveSettings, setToast }) {
           )
         ) : (
           <ul className="ad-plist">
-            {items.map((x) => (
+            {items.map((x, i) => (
               <li key={x.id} className={x.published ? "" : "inactive"}>
                 <div className="ad-thumb">{x.pages?.[0] ? <img src={x.pages[0].thumb} alt="" /> : <span>📄</span>}</div>
                 <div className="ad-pinfo">
-                  <strong>{x.name || "Sem nome"}{x.published ? <span className="ad-pill star">No catálogo</span> : <span className="ad-pill">Rascunho</span>}</strong>
+                  <strong><span className="ad-num">{String(i + 1).padStart(2, "0")}</span>{x.name || "Sem nome"}{x.published ? <span className="ad-pill star">No catálogo</span> : <span className="ad-pill">Rascunho</span>}</strong>
                   <span className="ad-muted">{x.subtype || "—"} · {x.pages?.length || 0} página(s) de prévia (pág. {x.page_from} a {x.page_to})</span>
                 </div>
                 <div className="ad-pactions">
