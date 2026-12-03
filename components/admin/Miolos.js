@@ -154,7 +154,7 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
   const set = (p) => setF({ ...f, ...p });
   const products = [...new Set((list || []).map((x) => x.product).filter(Boolean))];
   const subtypes = [...new Set((list || []).filter((x) => x.product === f.product).map((x) => x.subtype).filter(Boolean))];
-  const grupos = [...new Set(["Agendas e planners", "Agendamentos", "Controles", "Cadernos", "Religiosos", "Bebê", "Gestante", ...(list || []).map((x) => x.grupo).filter(Boolean)])];
+  const grupos = [...new Set(["Agendas e planners", "Agendamentos", "Controles", "Cadernos", "Religiosos", "Bebê", "Gestante", "Pets", ...(list || []).map((x) => x.grupo).filter(Boolean)])];
   const grupoDe = (prod) => (list || []).find((x) => x.product === prod && x.grupo)?.grupo || "";
 
   useEffect(() => () => pdf?.close(), [pdf]);
