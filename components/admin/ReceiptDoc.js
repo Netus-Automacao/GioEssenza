@@ -210,12 +210,29 @@ const PDF_THEME = {
   fonts: { Montserrat: [500, 600, 700], Lato: [400, 600, 700] },
   fallback: { title: "Montserrat", body: "Lato" },
 };
-export async function buildReceiptPdf({ r, logo, company, brand, paper = "a4" }) {
+// Margem de segurança: reduz a página por igual e centraliza, para impressoras que não imprimem até a borda
+const MARGIN_MM = 6;
+async function withMargin(blob, title) {
+  const { PDFDocument } = await import("pdf-lib");
+  const src = await PDFDocument.load(await blob.arrayBuffer());
+  const out = await PDFDocument.create();
+  const pages = await out.embedPages(src.getPages());
+  const m = (MARGIN_MM * 72) / 25.4;
+  for (const ep of pages) {
+    const { width: w, height: h } = ep;
+    const k = Math.min((w - 2 * m) / w, (h - 2 * m) / h);
+    out.addPage([w, h]).drawPage(ep, { x: (w - w * k) / 2, y: (h - h * k) / 2, xScale: k, yScale: k });
+  }
+  if (title) out.setTitle(title);
+  return new Blob([await out.save()], { type: "application/pdf" });
+}
+export async function buildReceiptPdf({ r, logo, company, brand, paper = "a4", margin = false }) {
   const { buildVectorPdf } = await import("./receiptPdf");
   const vars = brandVars(brand);
-  return buildVectorPdf({
+  const blob = await buildVectorPdf({
     r, logo, brand, vars, theme: PDF_THEME, paper,
     company: { ...COMPANY, ...(company || {}) },
     icons: { whatsapp: iconSrc("whatsapp", vars["--rc-g"], vars["--rc-bg"]), instagram: iconSrc("instagram", vars["--rc-g"], vars["--rc-bg"]) },
   });
+  return margin ? withMargin(blob, `Recibo ${r.number || ""}`.trim()) : blob;
 }
