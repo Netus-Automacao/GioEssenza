@@ -308,10 +308,11 @@ function MioloLink({ value, onChange }) {
   useEffect(() => { supabase.from("miolos").select("product").then(({ data }) => setProds([...new Set((data || []).map((x) => x.product).filter(Boolean))])); }, []);
   if (prods === null || (!prods.length && !value)) return null;
   return (
-    <Field label="Escolha de miolo pelo cliente" hint="Se escolher um grupo, o cliente folheia os miolos dele na página do produto e escolhe um (obrigatório). O miolo escolhido vai no pedido do WhatsApp.">
+    <Field label="Escolha de miolo pelo cliente" hint="Se escolher um produto de miolo, o cliente folheia só os miolos dele na página do produto e escolhe um (obrigatório). Use “Todos os miolos” quando não houver um específico. O miolo escolhido vai no pedido do WhatsApp.">
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Não pedir miolo</option>
-        {[...new Set([...prods, value].filter(Boolean))].map((x) => <option key={x} value={x}>Miolos de: {x}</option>)}
+        <option value="*">Todos os miolos (o cliente escolhe o produto e o modelo)</option>
+        {[...new Set([...prods, value].filter((x) => x && x !== "*"))].map((x) => <option key={x} value={x}>Miolos de: {x}</option>)}
       </select>
     </Field>
   );

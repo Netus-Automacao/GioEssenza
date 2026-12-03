@@ -47,8 +47,14 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [miolo, setMiolo] = useState(null);
   useEffect(() => {
     if (!mioloCat) return;
-    supabase.from("miolos").select("id,product,subtype,name,description,pages").eq("product", mioloCat).eq("published", true)
-      .order("subtype").order("position").order("created_at").then(({ data }) => setMiolos(data || []));
+    // "*" = todos os miolos; senão, os miolos de um produto (ex.: Agenda Escolar)
+    const q = (cols) => {
+      let x = supabase.from("miolos").select(cols).eq("published", true);
+      if (mioloCat !== "*") x = x.eq("product", mioloCat);
+      return x.order("product").order("subtype").order("position").order("created_at");
+    };
+    q("id,product,subtype,name,description,pages,grupo").then(({ data, error }) =>
+      error ? q("id,product,subtype,name,description,pages").then(({ data }) => setMiolos(data || [])) : setMiolos(data || []));
   }, [mioloCat]);
 
   const price = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
@@ -102,7 +108,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       if (n === 1) lines.push(`${f.label}: ${vals[0]}${isKit ? " (igual para todo o kit)" : ""}`);
       else vals.forEach((v, u) => v && lines.push(`${f.label} — unidade ${u + 1}: ${v}`));
     });
-    if (miolo) lines.push(`Miolo: ${[miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
+    if (miolo) lines.push(`Miolo: ${[miolo.product, miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
     if (art) lines.push(`Arte: ${art.label} (${art.gallery})`);
     const per = perso.split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" / ");
     if (per) lines.push(`Personalização: ${per}`);
@@ -240,7 +246,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             miolo ? (
               <div id="row-miolo" className="choice-row done">
                 {miolo.pages?.[0] ? <img src={miolo.pages[0].thumb} alt="" /> : <span className="choice-ico" aria-hidden="true">📄</span>}
-                <div><strong>{miolo.name}</strong><small>Miolo{miolo.subtype ? ` · ${miolo.subtype}` : ""}</small></div>
+                <div><strong>{miolo.name}</strong><small>Miolo · {[miolo.product, miolo.subtype].filter(Boolean).join(" · ")}</small></div>
                 <button type="button" className="link-btn" onClick={() => setMioloOpen(true)}>Trocar</button>
               </div>
             ) : (
