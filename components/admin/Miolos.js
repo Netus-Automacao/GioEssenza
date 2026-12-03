@@ -5,7 +5,7 @@ import { openPdf, renderPage } from "@/lib/pdfpages";
 import MioloViewer from "@/components/MioloViewer";
 import { Toggle, Field, Card } from "./ui";
 
-const EMPTY = { product: "", subtype: "", name: "", description: "", pages: [], page_from: 1, page_to: 1, pdf_pages: 0, published: false };
+const EMPTY = { product: "", grupo: "", subtype: "", name: "", description: "", pages: [], page_from: 1, page_to: 1, pdf_pages: 0, published: false };
 const MAX_PREVIEW = 60; // limite de segurança por miolo (você escolhe o intervalo dentro dele)
 
 // PDF fica num "cofre" privado do Supabase (bucket pdfs): o cliente nunca tem acesso
@@ -154,6 +154,8 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
   const set = (p) => setF({ ...f, ...p });
   const products = [...new Set((list || []).map((x) => x.product).filter(Boolean))];
   const subtypes = [...new Set((list || []).filter((x) => x.product === f.product).map((x) => x.subtype).filter(Boolean))];
+  const grupos = [...new Set(["Agendas e planners", "Agendamentos", "Controles", "Cadernos", "Religiosos", "Bebê", "Gestante", "Pets", ...(list || []).map((x) => x.grupo).filter(Boolean)])];
+  const grupoDe = (prod) => (list || []).find((x) => x.product === prod && x.grupo)?.grupo || "";
 
   useEffect(() => () => pdf?.close(), [pdf]);
 
@@ -230,11 +232,11 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
     removeStored((f.pages || []).flatMap((p) => [p.full, p.thumb]).filter((u) => !keep.has(u)));
 
     setBusy("Salvando…");
-    const row = { product: f.product.trim(), subtype: f.subtype.trim(), name: f.name.trim(), description: f.description, pages, page_from: from, page_to: to, pdf_pages: total, pdf_path, published: f.published };
+    const row = { product: f.product.trim(), grupo: (f.grupo || "").trim(), subtype: f.subtype.trim(), name: f.name.trim(), description: f.description, pages, page_from: from, page_to: to, pdf_pages: total, pdf_path, published: f.published };
     let q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
     let { data, error } = await q.select().single();
-    if (error && /pdf_path/.test(error.message)) { // banco ainda sem a coluna nova
-      delete row.pdf_path;
+    if (error && /pdf_path|grupo/.test(error.message)) { // banco ainda sem as colunas novas
+      if (/pdf_path/.test(error.message)) delete row.pdf_path; else delete row.grupo;
       q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
       ({ data, error } = await q.select().single());
     }
@@ -256,8 +258,12 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
       <Card title="Identificação" desc="Tudo livre: escreva do jeito que quiser. Os nomes já usados aparecem como sugestão.">
         <div className="ad-grid2">
           <Field label="Produto *" hint="Ex.: Agenda, Planner, Caderno, Livro de receitas. Vira uma aba no catálogo.">
-            <input list="mi-prod" value={f.product} maxLength={50} onChange={(e) => set({ product: e.target.value })} />
+            <input list="mi-prod" value={f.product} maxLength={50} onChange={(e) => set({ product: e.target.value, grupo: f.grupo || grupoDe(e.target.value) })} />
             <datalist id="mi-prod">{products.map((p) => <option key={p} value={p} />)}</datalist>
+          </Field>
+          <Field label="Grupo na vitrine" hint="Título onde o produto aparece em Miolos disponíveis. Ex.: Agendas e planners, Cadernos.">
+            <input list="mi-grupo" value={f.grupo || ""} maxLength={40} onChange={(e) => set({ grupo: e.target.value })} />
+            <datalist id="mi-grupo">{grupos.map((p) => <option key={p} value={p} />)}</datalist>
           </Field>
           <Field label="Tipo / subgrupo" hint="Ex.: Datada, Não datada, Horizontal, Vertical. Opcional.">
             <input list="mi-sub" value={f.subtype} maxLength={50} onChange={(e) => set({ subtype: e.target.value })} />

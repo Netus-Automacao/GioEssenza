@@ -1065,3 +1065,12 @@ button.choice-row:hover{border-color:var(--primary)}
 /* cartões de galeria como botão (escolha da arte no produto) */
 button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
 .apk-arts{padding-top:.2rem}
+/* Miolos: vitrine por grupo + página do produto em seções */
+.mi-prod .art-gal-covers{background:#fff}
+.mi-prod .art-gal-covers img{object-fit:contain;background:var(--soft)}
+.mi-sec{margin-top:1.6rem}
+.mi-sec>.cat-sec-head{padding-bottom:.35rem;border-bottom:2px solid color-mix(in srgb,var(--primary) 35%,transparent)}
+.mi-sec>.cat-sec-head h2{font-family:var(--f-display);color:var(--title);font-size:1.25rem;margin:0}
+.mi-sec .mi-grid{margin-top:.4rem}
+.mi-fam{margin-top:1.1rem}
+.mi-fam .cat-sec-head h3{font-size:1rem;margin:0;color:var(--title)}
