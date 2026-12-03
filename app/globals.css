@@ -1074,3 +1074,22 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 .mi-sec .mi-grid{margin-top:.4rem}
 .mi-fam{margin-top:1.1rem}
 .mi-fam .cat-sec-head h3{font-size:1rem;margin:0;color:var(--title)}
+/* Miolos: opções que abrem ao tocar (Datada / Permanente, e tipos dentro) */
+.mi-hint{margin:.4rem 0 .8rem;font-size:.95rem;opacity:.8}
+.mi-steps{display:flex;flex-direction:column;gap:.7rem}
+.mi-step{border-radius:16px;background:#fff;box-shadow:0 4px 18px color-mix(in srgb,var(--text) 10%,transparent);scroll-margin-top:1rem}
+.mi-step-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:1rem;border:0;background:transparent;cursor:pointer;text-align:left;font:inherit;padding:1rem 1.2rem;color:var(--text)}
+.mi-step-btn strong{display:block;font-family:var(--f-display);color:var(--title);font-size:1.15rem;line-height:1.25}
+.mi-step-btn small{display:block;font-size:.82rem;opacity:.7;margin-top:.15rem}
+.mi-step-btn i{flex:none;width:2rem;height:2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:1.3rem;border:1.5px solid var(--primary);color:var(--primary)}
+.mi-step.open>.mi-step-btn i{background:var(--primary);color:var(--on-primary)}
+.mi-step.open>.mi-step-btn{border-bottom:1.5px solid color-mix(in srgb,var(--primary) 20%,transparent)}
+.mi-step-body{padding:1rem}
+.mi-step-body .mi-grid{margin-top:0}
+.mi-step.l2{background:var(--soft);box-shadow:none}
+.mi-step.l2 .mi-step-btn{padding:.8rem 1rem}
+.mi-step.l2 .mi-step-btn strong{font-size:1rem}
+.mi-step.l2 .mi-step-btn i{width:1.7rem;height:1.7rem;font-size:1.1rem}
+.mi-step.l2 .mi-step-body{padding:.8rem}
+.mi-step.l2 .mi-card{box-shadow:0 2px 10px color-mix(in srgb,var(--text) 8%,transparent)}
+@media(max-width:520px){.mi-step-body{padding:.7rem}.mi-step.l2 .mi-step-body{padding:.6rem}}

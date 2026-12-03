@@ -25,7 +25,7 @@ export default async function Page({ params }) {
       <nav className="pbar"><Link href="/miolos" className="nav-btn">Todos os miolos</Link></nav>
       <section className="block arts">
         <h1 className="sec-title">{product}</h1>
-        <p className="arts-lead">{items.length} {items.length === 1 ? "modelo" : "modelos"}. Toque em um modelo para folhear as páginas.</p>
+        <p className="arts-lead">{items.length} {items.length === 1 ? "modelo" : "modelos"} disponíveis.</p>
         <MioloProduct items={items} whatsapp={s.whatsapp} />
       </section>
     </main>
