@@ -7,7 +7,9 @@ import { brl } from "@/lib/data";
 import { fmtDate, orderCode, parseMoney } from "@/lib/sales";
 
 const W = 794, H = 1123, BOTTOM = 76, LIMIT = H - BOTTOM;
-const K = 595.28 / W; // px → pt
+// px → pt: o desenho é feito em "px" de uma folha A4 e reduzido por igual para A5
+const PAPER = { a4: 595.28, a5: 419.53 };
+let K = PAPER.a4 / W;
 const p = (v) => v * K;
 
 /* ---------- fontes ---------- */
@@ -91,6 +93,7 @@ function mix(a, b, t) { // a·t + b·(1−t)
  * @param o.vars     variáveis de cor/fonte (brandVars)
  * @param o.brand    configurações da loja (fontes)
  * @param o.theme    { border: "scallops" | "wave", line, beige, fonts: { Família: [pesos] }, fallback: { title, body } }
+ * @param o.paper    "a4" (padrão) | "a5": mesma arte, reduzida por igual
  * @param o.icons    { whatsapp: svgDataUrl, instagram: svgDataUrl }
  */
 export async function buildVectorPdf(o) {
@@ -102,7 +105,9 @@ export async function buildVectorPdf(o) {
   const BG = hex(vars["--rc-bg"], "#FBF7F0"), ON = hex(vars["--rc-on"] || vars["--rc-bg"], BG), STRONG = hex(vars["--rc-strong"] || vars["--rc-g"], G);
   const LINE = hex(theme.line, "#E4DCCB"), BEIGE = hex(theme.beige, "#F1EADC"), MUTED = "#7A7F6E";
 
-  const doc = new jsPDF({ unit: "pt", format: "a4", compress: true, putOnlyUsedFonts: true });
+  const paper = o.paper === "a5" ? "a5" : "a4";
+  K = PAPER[paper] / W;
+  const doc = new jsPDF({ unit: "pt", format: paper, compress: true, putOnlyUsedFonts: true });
   doc.setProperties({ title: `Recibo ${r.number || ""} — ${c.name || ""}`.trim(), author: c.name || "", creator: c.name || "" });
 
   /* fontes: título e texto da loja, com o peso mais próximo disponível */

@@ -17,7 +17,19 @@ const FIELD_LABEL = {
 };
 const KIND_LABEL = { emitido: "Recibo emitido", editado: "Recibo editado", cancelado: "Recibo cancelado", reativado: "Recibo reativado" };
 const fmtDT = (d) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const fileName = (r) => `Recibo_${(r.number || "novo").replace("/", "-")}_${(r.customer || "cliente").trim().replace(/\s+/g, "_").normalize("NFD").replace(/[^\w-]/g, "")}.pdf`;
+const fileName = (r, paper = "a4") => `Recibo_${(r.number || "novo").replace("/", "-")}_${(r.customer || "cliente").trim().replace(/\s+/g, "_").normalize("NFD").replace(/[^\w-]/g, "")}${paper === "a5" ? "_A5" : ""}.pdf`;
+
+/* Tamanho do papel do recibo (A4 ou A5), lembrado neste aparelho */
+const PAPER_KEY = "gio-recibo-papel";
+const readPaper = () => { try { return localStorage.getItem(PAPER_KEY) === "a5" ? "a5" : "a4"; } catch { return "a4"; } };
+// Impressão pelo navegador: troca o tamanho da folha e reduz a página por igual (A4 → A5)
+function printSize(paper) {
+  let el = document.getElementById("rc-paper-css");
+  if (!el) { el = document.createElement("style"); el.id = "rc-paper-css"; document.head.appendChild(el); }
+  el.textContent = paper === "a5"
+    ? "@media print{@page{size:A5 portrait;margin:0}.rc-print-root .rc-page{zoom:0.7048}}"
+    : "@media print{@page{size:A4 portrait;margin:0}}";
+}
 
 // recibo do banco → formulário (valores como texto com vírgula)
 const toForm = (r) => ({
@@ -311,12 +323,15 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
   const [waLink, setWaLink] = useState("");
   const msg = `Olá, ${(r.customer || "").split(" ")[0]}! Segue o recibo nº ${r.number} da Gio Essenza. Total: ${brl(r.total)}. Obrigada pela preferência! 💚`;
 
+  const [paper, setPaperState] = useState("a4");
+  useEffect(() => { setPaperState(readPaper()); }, []);
+  const setPaper = (v) => { setPaperState(v); try { localStorage.setItem(PAPER_KEY, v); } catch {} };
   async function pdfBlob() {
     await document.fonts?.ready;
-    return buildReceiptPdf({ r, ...docProps });
+    return buildReceiptPdf({ r, ...docProps, paper });
   }
   function download(blob) {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fileName(r);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fileName(r, paper);
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
   async function doPdf() {
@@ -338,11 +353,11 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
   }
   async function doPrint() {
     const touch = window.matchMedia?.("(pointer: coarse)").matches;
-    if (!touch || !navigator.canShare) return window.print();
+    if (!touch || !navigator.canShare) { printSize(paper); return window.print(); }
     setBusy("print");
     try {
       const blob = await pdfBlob();
-      const file = new File([blob], fileName(r), { type: "application/pdf" });
+      const file = new File([blob], fileName(r, paper), { type: "application/pdf" });
       if (navigator.canShare({ files: [file] })) await sharePrint(file);
       else { download(blob); setToast("PDF baixado. Abra pela notificação e escolha o app da impressora."); }
     } catch (e) { setToast("Erro ao preparar a impressão: " + e.message); }
@@ -352,7 +367,7 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
     setBusy("wa"); setWaLink("");
     try {
       const blob = await pdfBlob();
-      const file = new File([blob], fileName(r), { type: "application/pdf" });
+      const file = new File([blob], fileName(r, paper), { type: "application/pdf" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ files: [file], text: msg }); setBusy(""); return; } catch (e) { if (e.name === "AbortError") { setBusy(""); return; } }
       }
@@ -379,6 +394,13 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
       <div className="ad-titlebar">
         <h1 className="ad-h1">Recibo {r.number} {r.status === "cancelado" && <span className="sv-tag cancelado">Cancelado</span>}</h1>
         <button className="ad-btn ghost" onClick={onBack}>Voltar à lista</button>
+      </div>
+      <div className="sv-paper" role="radiogroup" aria-label="Tamanho do papel">
+        <span>Tamanho do papel:</span>
+        {[["a4", "A4"], ["a5", "A5"]].map(([v, l]) => (
+          <button key={v} type="button" role="radio" aria-checked={paper === v} className={paper === v ? "on" : ""} onClick={() => setPaper(v)}>{l}</button>
+        ))}
+        <small>Vale para Baixar PDF, Imprimir e WhatsApp. Na impressora, escolha o mesmo tamanho.</small>
       </div>
       <div className="ad-row sv-actions">
         <button className="ad-btn" onClick={doPdf} disabled={!!busy}>{busy === "pdf" ? "Gerando PDF…" : "Baixar PDF"}</button>

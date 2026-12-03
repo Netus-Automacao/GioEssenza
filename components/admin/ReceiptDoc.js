@@ -210,11 +210,11 @@ const PDF_THEME = {
   fonts: { Montserrat: [500, 600, 700], Lato: [400, 600, 700] },
   fallback: { title: "Montserrat", body: "Lato" },
 };
-export async function buildReceiptPdf({ r, logo, company, brand }) {
+export async function buildReceiptPdf({ r, logo, company, brand, paper = "a4" }) {
   const { buildVectorPdf } = await import("./receiptPdf");
   const vars = brandVars(brand);
   return buildVectorPdf({
-    r, logo, brand, vars, theme: PDF_THEME,
+    r, logo, brand, vars, theme: PDF_THEME, paper,
     company: { ...COMPANY, ...(company || {}) },
     icons: { whatsapp: iconSrc("whatsapp", vars["--rc-g"], vars["--rc-bg"]), instagram: iconSrc("instagram", vars["--rc-g"], vars["--rc-bg"]) },
   });
