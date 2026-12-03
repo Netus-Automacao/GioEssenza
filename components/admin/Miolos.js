@@ -4,6 +4,7 @@ import { supabase, uploadArtFile, removeStored } from "@/lib/supabase";
 import { openPdf, renderPage } from "@/lib/pdfpages";
 import MioloViewer from "@/components/MioloViewer";
 import { Toggle, Field, Card } from "./ui";
+import { folderSupported, folderState, connectFolder, allowFolder, readFromFolder, pickPdfInFolder } from "@/lib/pdfFolder";
 
 const EMPTY = { product: "", grupo: "", subtype: "", name: "", description: "", pages: [], page_from: 1, page_to: 1, pdf_pages: 0, published: false };
 const MAX_PREVIEW = 60; // limite de segurança por miolo (você escolhe o intervalo dentro dele)
@@ -158,18 +159,35 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
   const grupoDe = (prod) => (list || []).find((x) => x.product === prod && x.grupo)?.grupo || "";
 
   useEffect(() => () => pdf?.close(), [pdf]);
+  const [folder, setFolder] = useState({ state: "none", name: "" });
+  useEffect(() => { folderState().then(setFolder); }, []);
+  const canFolder = folderSupported();
 
-  async function pick(e) {
-    const file = e.target.files?.[0]; e.target.value = "";
-    if (!file) return;
+  async function connect() {
+    try { const name = await connectFolder(); setFolder({ state: "granted", name }); setToast(`Pasta “${name}” conectada`); }
+    catch (err) { if (err?.name !== "AbortError") setToast("Não foi possível conectar a pasta: " + (err.message || err)); }
+  }
+
+  async function usePdf(file, path) {
     setBusy("Abrindo o PDF…");
     try {
       pdf?.close();
       const p = await openPdf(file);
-      setPdf({ ...p, name: file.name, file });
+      setPdf({ ...p, name: file.name, file, path: path || "" });
       setRange({ from: 1, to: Math.min(p.pages, 25) });
     } catch (err) { setToast(err.message || "Não foi possível abrir este PDF."); }
     setBusy("");
+  }
+  async function pick(e) {
+    const file = e.target.files?.[0]; e.target.value = "";
+    if (file) usePdf(file, "");
+  }
+  // Chrome/Edge: escolhe já dentro da pasta conectada e guarda o caminho (não ocupa espaço no site)
+  async function pickNative(e) {
+    if (!canFolder || !window.showOpenFilePicker) return; // usa o seletor comum
+    e.preventDefault();
+    try { const { file, path } = await pickPdfInFolder(); usePdf(file, path); }
+    catch (err) { if (err?.name !== "AbortError") setToast(err.message || String(err)); }
   }
 
   // páginas já prontas: número da página -> imagens (reaproveitadas ao mudar o intervalo)
@@ -194,11 +212,16 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
 
     const old = pdf ? {} : ready();               // PDF novo: refaz tudo
     const need = wanted.filter((n) => !old[n]);
-    let doc = pdf?.doc, closeTemp = null, pdf_path = f.pdf_path || "";
+    let doc = pdf?.doc, closeTemp = null, pdf_path = f.pdf_path || "", source_path = f.source_path || "";
     const made = {};
     try {
       // 1) guarda o PDF novo na área PRIVADA (só a administradora acessa)
-      if (pdf) {
+      if (pdf && pdf.path) {
+        // PDF da pasta conectada: só guarda o caminho; o arquivo continua no computador
+        source_path = pdf.path;
+        if (f.pdf_path) { supabase.storage.from("pdfs").remove([f.pdf_path]); pdf_path = ""; }
+      } else if (pdf) {
+        source_path = "";
         setBusy("Guardando o PDF em área privada…");
         const up = await savePrivatePdf(pdf.file);
         if (up) { if (f.pdf_path && f.pdf_path !== up) supabase.storage.from("pdfs").remove([f.pdf_path]); pdf_path = up; }
@@ -206,11 +229,24 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
       }
       // 2) páginas que ainda não existem: abre o PDF guardado, se preciso
       if (need.length && !doc) {
-        if (!pdf_path) throw new Error("Este miolo foi criado antes de o PDF ficar guardado. Escolha o PDF de novo uma vez; depois disso dá para mudar as páginas sem recarregar.");
-        setBusy("Abrindo o PDF guardado…");
-        const { data, error } = await supabase.storage.from("pdfs").download(pdf_path);
-        if (error) throw new Error("Não foi possível abrir o PDF guardado: " + error.message);
-        const o = await openPdf(new File([data], "miolo.pdf", { type: "application/pdf" }));
+        let file = null;
+        if (pdf_path) {
+          setBusy("Abrindo o PDF guardado…");
+          const { data, error } = await supabase.storage.from("pdfs").download(pdf_path);
+          if (error) throw new Error("Não foi possível abrir o PDF guardado: " + error.message);
+          file = new File([data], "miolo.pdf", { type: "application/pdf" });
+        } else if (source_path) {
+          if (!canFolder) throw new Error("Para gerar páginas novas deste miolo, abra o painel no Chrome ou Edge do computador (onde estão os arquivos).");
+          if (folder.state === "none") throw new Error("Conecte a pasta dos arquivos (botão “Conectar pasta dos arquivos”) uma vez neste computador.");
+          setBusy("Abrindo o PDF da pasta…");
+          if (!(await allowFolder())) throw new Error("O navegador não liberou a pasta. Toque em Salvar de novo e escolha “Permitir”.");
+          setFolder((x) => ({ ...x, state: "granted" }));
+          file = await readFromFolder(source_path);
+          if (!file) throw new Error(`Não achei o PDF na pasta “${folder.name}”: ${source_path.split("/").pop()}. Ele foi movido ou renomeado? Use “Trocar PDF” para escolher de novo.`);
+        } else {
+          throw new Error("Escolha o PDF deste miolo uma vez (botão “Trocar PDF”); depois disso dá para mudar as páginas sem escolher de novo.");
+        }
+        const o = await openPdf(file);
         doc = o.doc; closeTemp = o.close;
       }
       for (let k = 0; k < need.length; k++) {
@@ -232,17 +268,17 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
     removeStored((f.pages || []).flatMap((p) => [p.full, p.thumb]).filter((u) => !keep.has(u)));
 
     setBusy("Salvando…");
-    const row = { product: f.product.trim(), grupo: (f.grupo || "").trim(), subtype: f.subtype.trim(), name: f.name.trim(), description: f.description, pages, page_from: from, page_to: to, pdf_pages: total, pdf_path, published: f.published };
+    const row = { product: f.product.trim(), grupo: (f.grupo || "").trim(), subtype: f.subtype.trim(), name: f.name.trim(), description: f.description, pages, page_from: from, page_to: to, pdf_pages: total, pdf_path, source_path, published: f.published };
     let q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
     let { data, error } = await q.select().single();
-    if (error && /pdf_path|grupo/.test(error.message)) { // banco ainda sem as colunas novas
-      if (/pdf_path/.test(error.message)) delete row.pdf_path; else delete row.grupo;
+    for (let i = 0; i < 3 && error && /pdf_path|grupo|source_path/.test(error.message); i++) { // banco ainda sem as colunas novas
+      if (/source_path/.test(error.message)) delete row.source_path; else if (/pdf_path/.test(error.message)) delete row.pdf_path; else delete row.grupo;
       q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
       ({ data, error } = await q.select().single());
     }
     setBusy("");
     if (error) return setToast(error.message);
-    if (!(pdf && !pdf_path)) setToast(f.published ? "Miolo salvo e publicado" : "Miolo salvo como rascunho");
+    if (!(pdf && !pdf.path && !pdf_path)) setToast(f.published ? "Miolo salvo e publicado" : "Miolo salvo como rascunho");
     onSaved(data);
   }
 
@@ -274,13 +310,22 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
         <Field label="Descrição (opcional)" hint="Ex.: 1 dia por página, 400 páginas, papel offset 90 g."><textarea rows={2} value={f.description} onChange={(e) => set({ description: e.target.value })} /></Field>
       </Card>
       <Card title="Arquivo e páginas de prévia" desc="Escolha o PDF e o intervalo de páginas que o cliente poderá folhear. O PDF fica só no seu aparelho: o site recebe apenas as páginas escolhidas, como imagens.">
-        <label className="ad-btn" style={{ alignSelf: "flex-start", cursor: busy ? "wait" : "pointer" }}>
+        {canFolder && (
+          <div className="ad-folderbar">
+            {folder.state === "none"
+              ? <span>📁 Conecte a pasta dos arquivos (ex.: “3 - ENCADERNAÇÃO”) para o painel achar os PDFs sozinho.</span>
+              : <span>📁 Pasta conectada: <b>{folder.name}</b></span>}
+            <button type="button" className="ad-btn ghost sm" disabled={!!busy} onClick={connect}>{folder.state === "none" ? "Conectar pasta dos arquivos" : "Trocar pasta"}</button>
+          </div>
+        )}
+        <label className="ad-btn" style={{ alignSelf: "flex-start", cursor: busy ? "wait" : "pointer" }} onClick={pickNative}>
           {pdf || f.pages.length ? "Trocar PDF" : "Escolher PDF"}
           <input type="file" accept="application/pdf,.pdf" hidden disabled={!!busy} onChange={pick} />
         </label>
-        {pdf && <p className="ad-note">📄 <b>{pdf.name}</b> — {pdf.pages} páginas</p>}
+        {pdf && <p className="ad-note">📄 <b>{pdf.name}</b> — {pdf.pages} páginas{pdf.path ? " · da pasta conectada (não ocupa espaço no site)" : ""}</p>}
         {!pdf && f.pdf_path && <p className="ad-note">📄 PDF guardado em área privada — {f.pdf_pages} páginas. Pode mudar o intervalo abaixo sem escolher o arquivo de novo.</p>}
-        {!pdf && !f.pdf_path && f.pages.length > 0 && <p className="ad-muted">Este miolo foi criado antes de o PDF ficar guardado: para <b>aumentar</b> o intervalo, escolha o PDF uma vez. Para <b>diminuir</b>, pode mudar direto.</p>}
+        {!pdf && !f.pdf_path && f.source_path && <p className="ad-note">📄 PDF na pasta do computador — {f.pdf_pages} páginas: <b>{f.source_path.split("/").pop()}</b>. Pode mudar o intervalo abaixo à vontade; o painel abre o arquivo sozinho{folder.state === "none" ? " depois que a pasta for conectada" : ""}.</p>}
+        {!pdf && !f.pdf_path && !f.source_path && f.pages.length > 0 && <p className="ad-muted">Para <b>aumentar</b> o intervalo, escolha o PDF uma vez. Para <b>diminuir</b>, pode mudar direto.</p>}
         {(pdf || f.pages.length > 0) && (
           <>
             <div className="ad-grid2">
