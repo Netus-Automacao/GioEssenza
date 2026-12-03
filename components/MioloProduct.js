@@ -1,10 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { waLink } from "@/lib/data";
 import { productSections, shortName } from "@/lib/miolos";
 import MioloViewer from "./MioloViewer";
-
-const SHOW = 6;
 
 function Card({ m, label, onOpen }) {
   return (
@@ -22,45 +20,62 @@ function Card({ m, label, onOpen }) {
   );
 }
 
-// Lista que mostra os primeiros modelos e abre o resto em "Ver todos".
-function Block({ id, title, items, fam, open, toggle, onOpen, small }) {
-  const all = open.has(id);
-  const shown = all ? items : items.slice(0, SHOW);
-  const H = small ? "h3" : "h2";
+const plural = (n) => `${n} ${n === 1 ? "modelo" : "modelos"}`;
+
+// Botão que abre/fecha o conteúdo logo abaixo dele (um aberto por vez em cada nível).
+function Step({ title, count, open, onToggle, level = 1, children }) {
+  const ref = useRef(null);
+  const click = () => {
+    onToggle();
+    if (!open) setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
   return (
-    <section className={small ? "mi-fam" : "mi-sec"}>
-      {(title || items.length > SHOW) && (
-        <div className="cat-sec-head">
-          {title ? <H>{title}</H> : <span />}
-          {items.length > SHOW && <button className="link-btn" onClick={() => toggle(id)}>{all ? "Ver menos" : `Ver todos (${items.length})`}</button>}
-        </div>
-      )}
-      <div className="mi-grid">
-        {shown.map((m) => <Card key={m.id} m={m} label={shortName(m, fam)} onOpen={onOpen} />)}
-      </div>
-    </section>
+    <div ref={ref} className={`mi-step l${level}${open ? " open" : ""}`}>
+      <button type="button" className="mi-step-btn" onClick={click} aria-expanded={open}>
+        <span><strong>{title}</strong><small>{plural(count)}</small></span>
+        <i aria-hidden="true">{open ? "−" : "+"}</i>
+      </button>
+      {open && <div className="mi-step-body">{children}</div>}
+    </div>
   );
 }
 
+const Grid = ({ items, fam, onOpen }) => (
+  <div className="mi-grid">{items.map((m) => <Card key={m.id} m={m} label={shortName(m, fam)} onOpen={onOpen} />)}</div>
+);
+
 export default function MioloProduct({ items, whatsapp }) {
   const [view, setView] = useState(null);
-  const [open, setOpen] = useState(() => new Set());
-  const toggle = (id) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const secs = productSections(items);
+  const [sec, setSec] = useState(secs.length === 1 ? 0 : -1);
+  const [fam, setFam] = useState(-1);
   const ask = (m) => whatsapp && window.open(waLink(whatsapp, `Olá! Escolhi o miolo *${[m.product, m.subtype].filter(Boolean).join(" ")} — ${m.name}*. 😊`), "_blank");
+
+  const body = (s) => s.families ? (
+    <div className="mi-steps">
+      {s.families.map((f, fi) => (
+        <Step key={fi} level={2} title={f.name} count={f.items.length} open={fam === fi} onToggle={() => setFam(fam === fi ? -1 : fi)}>
+          <Grid items={f.items} fam={f.name} onOpen={setView} />
+        </Step>
+      ))}
+    </div>
+  ) : <Grid items={s.items} onOpen={setView} />;
 
   return (
     <>
-      {secs.map((s, si) => s.families ? (
-        <section key={si} className="mi-sec">
-          {s.name && <div className="cat-sec-head"><h2>{s.name}</h2></div>}
-          {s.families.map((f, fi) => (
-            <Block key={fi} id={`${si}-${fi}`} title={f.name} items={f.items} fam={f.name} open={open} toggle={toggle} onOpen={setView} small />
-          ))}
-        </section>
-      ) : (
-        <Block key={si} id={`${si}`} title={s.name} items={s.items} open={open} toggle={toggle} onOpen={setView} />
-      ))}
+      {secs.length === 1 && !secs[0].name ? body(secs[0]) : (
+        <>
+          <p className="mi-hint">Escolha uma opção para ver os modelos:</p>
+          <div className="mi-steps">
+            {secs.map((s, si) => (
+              <Step key={si} title={s.name || "Outros modelos"} count={s.items.length} open={sec === si}
+                onToggle={() => { setSec(sec === si ? -1 : si); setFam(-1); }}>
+                {body(s)}
+              </Step>
+            ))}
+          </div>
+        </>
+      )}
       {view && <MioloViewer miolo={view} onClose={() => setView(null)} onChoose={whatsapp ? (m) => { ask(m); setView(null); } : null} />}
     </>
   );
