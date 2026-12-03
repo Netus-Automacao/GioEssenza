@@ -1096,3 +1096,15 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 /* Artes disponíveis: escolha entre Capas, Miolos e Etiquetas */
 .hub-gals{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));max-width:760px}
 .hub-gal strong{font-size:1.15rem}
+/* Escolher o miolo na página do produto */
+.mi-card-btns{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.4rem}
+.mi-card-btns .btn{padding:.55rem .4rem;font-size:.85rem}
+.mi-card-btns .btn.on{background:var(--title);color:#fff}
+.mi-chosen{margin:0 0 .9rem;font-size:.9rem;padding:.6rem .8rem;border-radius:12px;background:color-mix(in srgb,var(--primary) 10%,#fff)}
+.mi-pick-group+.mi-pick-group{margin-top:1.4rem}
+.mi-step.l3{background:#fff;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--primary) 18%,transparent)}
+.mi-step.l3 .mi-step-btn{padding:.7rem .9rem}
+.mi-step.l3 .mi-step-btn strong{font-size:.95rem}
+.mi-step.l3 .mi-step-btn i{width:1.6rem;height:1.6rem;font-size:1rem}
+.mi-step.l3 .mi-step-body{padding:.6rem}
+.mi-step.l2 .mi-step-body>.mi-hint{margin-top:0}

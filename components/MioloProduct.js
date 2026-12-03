@@ -4,7 +4,7 @@ import { waLink } from "@/lib/data";
 import { productSections, shortName } from "@/lib/miolos";
 import MioloViewer from "./MioloViewer";
 
-function Card({ m, label, onOpen }) {
+function Card({ m, label, onOpen, onPick, chosen }) {
   return (
     <article className="mi-card">
       <button className="mi-cover" onClick={() => onOpen(m)} aria-label={`Folhear ${m.name}`}>
@@ -14,7 +14,12 @@ function Card({ m, label, onOpen }) {
       <div className="mi-info">
         <strong>{label}</strong>
         {m.description && <p>{m.description}</p>}
-        <button className="btn block" onClick={() => onOpen(m)}>Folhear</button>
+        {onPick ? (
+          <div className="mi-card-btns">
+            <button className="btn ghost" onClick={() => onOpen(m)}>Folhear</button>
+            <button className={`btn${chosen ? " on" : ""}`} onClick={() => onPick(m)}>{chosen ? "✓ Escolhido" : "Escolher"}</button>
+          </div>
+        ) : <button className="btn block" onClick={() => onOpen(m)}>Folhear</button>}
       </div>
     </article>
   );
@@ -23,7 +28,7 @@ function Card({ m, label, onOpen }) {
 const plural = (n) => `${n} ${n === 1 ? "modelo" : "modelos"}`;
 
 // Botão que abre/fecha o conteúdo logo abaixo dele (um aberto por vez em cada nível).
-function Step({ title, count, open, onToggle, level = 1, children }) {
+export function Step({ title, count, open, onToggle, level = 1, children }) {
   const ref = useRef(null);
   const click = () => {
     onToggle();
@@ -40,11 +45,13 @@ function Step({ title, count, open, onToggle, level = 1, children }) {
   );
 }
 
-const Grid = ({ items, fam, onOpen }) => (
-  <div className="mi-grid">{items.map((m) => <Card key={m.id} m={m} label={shortName(m, fam)} onOpen={onOpen} />)}</div>
+const Grid = ({ items, fam, onOpen, onPick, chosen }) => (
+  <div className="mi-grid">{items.map((m) => <Card key={m.id} m={m} label={shortName(m, fam)} onOpen={onOpen} onPick={onPick} chosen={chosen?.id === m.id} />)}</div>
 );
 
-export default function MioloProduct({ items, whatsapp }) {
+// onPick: modo "escolher" (página do produto); sem ele, botão do WhatsApp no folheador.
+// base: nível inicial dos botões (quando fica dentro de outro botão).
+export default function MioloProduct({ items, whatsapp, onPick, chosen, mark, base = 1 }) {
   const [view, setView] = useState(null);
   const secs = productSections(items);
   const [sec, setSec] = useState(secs.length === 1 ? 0 : -1);
@@ -54,12 +61,12 @@ export default function MioloProduct({ items, whatsapp }) {
   const body = (s) => s.families ? (
     <div className="mi-steps">
       {s.families.map((f, fi) => (
-        <Step key={fi} level={2} title={f.name} count={f.items.length} open={fam === fi} onToggle={() => setFam(fam === fi ? -1 : fi)}>
-          <Grid items={f.items} fam={f.name} onOpen={setView} />
+        <Step key={fi} level={base + 1} title={f.name} count={f.items.length} open={fam === fi} onToggle={() => setFam(fam === fi ? -1 : fi)}>
+          <Grid items={f.items} fam={f.name} onOpen={setView} onPick={onPick} chosen={chosen} />
         </Step>
       ))}
     </div>
-  ) : <Grid items={s.items} onOpen={setView} />;
+  ) : <Grid items={s.items} onOpen={setView} onPick={onPick} chosen={chosen} />;
 
   return (
     <>
@@ -68,7 +75,7 @@ export default function MioloProduct({ items, whatsapp }) {
           <p className="mi-hint">Escolha uma opção para ver os modelos:</p>
           <div className="mi-steps">
             {secs.map((s, si) => (
-              <Step key={si} title={s.name || "Outros modelos"} count={s.items.length} open={sec === si}
+              <Step key={si} level={base} title={s.name || "Outros modelos"} count={s.items.length} open={sec === si}
                 onToggle={() => { setSec(sec === si ? -1 : si); setFam(-1); }}>
                 {body(s)}
               </Step>
@@ -76,7 +83,8 @@ export default function MioloProduct({ items, whatsapp }) {
           </div>
         </>
       )}
-      {view && <MioloViewer miolo={view} onClose={() => setView(null)} onChoose={whatsapp ? (m) => { ask(m); setView(null); } : null} />}
+      {view && <MioloViewer miolo={view} mark={mark} onClose={() => setView(null)}
+        onChoose={onPick ? (m) => { setView(null); onPick(m); } : whatsapp ? (m) => { ask(m); setView(null); } : null} />}
     </>
   );
 }
