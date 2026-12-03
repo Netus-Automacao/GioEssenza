@@ -1111,3 +1111,8 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 .mi-step.l2 .mi-step-body>.mi-hint{margin-top:0}
 .ad-num{display:inline-block;min-width:2.1em;margin-right:.45rem;padding:.05rem .35rem;border-radius:6px;background:#eee8dc;color:#5b5b3a;font-size:.85em;font-variant-numeric:tabular-nums;text-align:center}
 .ad-folderbar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;justify-content:space-between;background:#F5F3EE;border:1px dashed #cfcab9;border-radius:12px;padding:.6rem .8rem;font-size:.9rem}
+/* Títulos dos grupos (Capas, Miolos, Etiquetas): faixa verdinha que vai até o fim da página */
+.art-group-title{display:block;width:100%;box-sizing:border-box;margin:0 0 1rem;padding:.7rem 1.1rem;font-size:1.25rem;line-height:1.3;
+  background:color-mix(in srgb,var(--primary) 14%,#fff);border-bottom:3px solid var(--primary);border-radius:12px 12px 0 0}
+.art-group+.art-group{margin-top:2.4rem}
+@media(max-width:520px){.art-group-title{font-size:1.1rem;padding:.6rem .85rem}}
