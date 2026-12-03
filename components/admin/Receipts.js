@@ -21,14 +21,18 @@ const fileName = (r, paper = "a4") => `Recibo_${(r.number || "novo").replace("/"
 
 /* Tamanho do papel do recibo (A4 ou A5), lembrado neste aparelho */
 const PAPER_KEY = "gio-recibo-papel";
+const MARGIN_KEY = "gio-recibo-margem";
+const readMargin = () => { try { return localStorage.getItem(MARGIN_KEY) !== "0"; } catch { return true; } };
 const readPaper = () => { try { return localStorage.getItem(PAPER_KEY) === "a5" ? "a5" : "a4"; } catch { return "a4"; } };
 // Impressão pelo navegador: troca o tamanho da folha e reduz a página por igual (A4 → A5)
-function printSize(paper) {
+function printSize(paper, margin) {
   let el = document.getElementById("rc-paper-css");
   if (!el) { el = document.createElement("style"); el.id = "rc-paper-css"; document.head.appendChild(el); }
-  el.textContent = paper === "a5"
-    ? "@media print{@page{size:A5 portrait;margin:0}.rc-print-root .rc-page{zoom:0.7048}}"
-    : "@media print{@page{size:A4 portrait;margin:0}}";
+  // A4 = 210 x 297 mm; a página do recibo tem 210 x 296,5 mm. Com margem: 6 mm em cada lado.
+  const [pw, ph] = paper === "a5" ? [148, 210] : [210, 297];
+  const m = margin ? 6 : 0;
+  const z = Math.min((pw - 2 * m) / 210, (ph - 2 * m) / 296.5).toFixed(4);
+  el.textContent = `@media print{@page{size:${paper === "a5" ? "A5" : "A4"} portrait;margin:${m}mm}.rc-print-root .rc-page{zoom:${z};margin:0 auto}}`;
 }
 
 // recibo do banco → formulário (valores como texto com vírgula)
@@ -326,9 +330,12 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
   const [paper, setPaperState] = useState("a4");
   useEffect(() => { setPaperState(readPaper()); }, []);
   const setPaper = (v) => { setPaperState(v); try { localStorage.setItem(PAPER_KEY, v); } catch {} };
+  const [margin, setMarginState] = useState(true);
+  useEffect(() => { setMarginState(readMargin()); }, []);
+  const setMargin = (v) => { setMarginState(v); try { localStorage.setItem(MARGIN_KEY, v ? "1" : "0"); } catch {} };
   async function pdfBlob() {
     await document.fonts?.ready;
-    return buildReceiptPdf({ r, ...docProps, paper });
+    return buildReceiptPdf({ r, ...docProps, paper, margin });
   }
   function download(blob) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fileName(r, paper);
@@ -353,7 +360,7 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
   }
   async function doPrint() {
     const touch = window.matchMedia?.("(pointer: coarse)").matches;
-    if (!touch || !navigator.canShare) { printSize(paper); return window.print(); }
+    if (!touch || !navigator.canShare) { printSize(paper, margin); return window.print(); }
     setBusy("print");
     try {
       const blob = await pdfBlob();
@@ -400,7 +407,8 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
         {[["a4", "A4"], ["a5", "A5"]].map(([v, l]) => (
           <button key={v} type="button" role="radio" aria-checked={paper === v} className={paper === v ? "on" : ""} onClick={() => setPaper(v)}>{l}</button>
         ))}
-        <small>Vale para Baixar PDF, Imprimir e WhatsApp. Na impressora, escolha o mesmo tamanho.</small>
+        <label className="sv-margin"><input type="checkbox" checked={margin} onChange={(e) => setMargin(e.target.checked)} /> Margem de segurança (evita corte na impressora)</label>
+        <small>Vale para Baixar PDF, Imprimir e WhatsApp. Na impressora, escolha o mesmo tamanho e escala 100% (tamanho real).</small>
       </div>
       <div className="ad-row sv-actions">
         <button className="ad-btn" onClick={doPdf} disabled={!!busy}>{busy === "pdf" ? "Gerando PDF…" : "Baixar PDF"}</button>

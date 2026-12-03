@@ -1120,3 +1120,4 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 .sv-paper button{border:1.5px solid var(--ad-line);background:#fff;border-radius:999px;padding:.35rem 1rem;font:inherit;font-weight:600;cursor:pointer;color:var(--ad-ink)}
 .sv-paper button.on{background:var(--ad-brand);border-color:var(--ad-brand);color:#fff}
 .sv-paper small{flex-basis:100%;color:var(--ad-muted);font-size:.78rem}
+.sv-paper .sv-margin{display:inline-flex;align-items:center;gap:.4rem;margin-left:.6rem;font-weight:600;cursor:pointer}
