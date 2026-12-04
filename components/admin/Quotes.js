@@ -7,7 +7,7 @@ import { brl } from "@/lib/data";
 import { Card, Field } from "./ui";
 import { num, round2, unitCost, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea } from "@/lib/orc";
 
-const SECTIONS = [["papelaria", "Papelaria personalizada"], ["encadernacao", "Encadernação"], ["insumos", "Insumos"], ["papeis", "Papéis por folha"], ["regras", "Custos e regras"]];
+const SECTIONS = [["papelaria", "Orçamento"], ["encadernacao", "Encadernação"], ["insumos", "Insumos"], ["papeis", "Papéis por folha"], ["regras", "Custos e regras"]];
 const CATS = [["material", "Materiais"], ["embalagem", "Embalagens"], ["pronto", "Materiais prontos"]];
 const pct = (n) => `${(Math.round(num(n) * 10) / 10).toLocaleString("pt-BR")}%`;
 const fmt = (n, d = 2) => (Math.round(num(n) * 10 ** d) / 10 ** d).toLocaleString("pt-BR", { maximumFractionDigits: d });
@@ -74,32 +74,80 @@ function SheetSvg({ sheet, L }) {
   );
 }
 
-/* ---------- papelaria personalizada ---------- */
-const PRODUCTS = [["adesivo", "Adesivo"], ["tag", "Tag"], ["cartao", "Cartão"]];
+/* ---------- orçamento para o cliente (qualquer produto) ----------
+   Um produto (ex.: "Lembrancinha caixa milk") × quantidade de unidades, montado com:
+   • partes impressas: peças por unidade, tamanho e papel → folhas pela área do Silhouette, cobradas pelo preço da folha;
+   • insumos da base e itens avulsos (custo por unidade) + tempo de montagem → custo ÷ (1 − margem − comissão).
+   O cliente recebe só o preço; folhas, custo e lucro ficam no painel. */
+const PRINT = { name: "Adesivo", shape: "ret", w: "", h: "", per: "1", paper: "" };
+const EMPTY = { title: "", units: "", details: "", customer: "", phone: "", prints: [PRINT], items: [], extras: [], minutes: "", margin: "", final: "" };
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+function calcQuote(f, db) {
+  const { cfg, insumos } = db;
+  const papers = db.papers.filter((p) => p.active);
+  const { hour, fixedHour } = rates(cfg);
+  const units = Math.max(0, Math.floor(num(f.units)));
+  const prints = f.prints.map((p) => {
+    const paper = papers.find((x) => x.id === p.paper) || papers[0];
+    const round = p.shape === "red";
+    const w = num(p.w) * 10, h = (round ? num(p.w) : num(p.h)) * 10;
+    const L = w > 0 && h > 0 ? layout(cfg.sheet, w, h, round) : null;
+    const pieces = units * Math.max(0, Math.floor(num(p.per)));
+    const sheets = L && L.per && pieces ? Math.ceil(pieces / L.per) : 0;
+    return { ...p, paper, round, L, pieces, sheets, spare: sheets && L ? sheets * L.per - pieces : 0,
+      price: sheets * num(paper?.price_sheet), mat: sheets * itemsCost(paper?.items, insumos).total, minutes: sheets * num(paper?.minutes_sheet) };
+  });
+  const sheets = prints.reduce((t, p) => t + p.sheets, 0);
+  const printPrice = prints.reduce((t, p) => t + p.price, 0);
+  const printMat = prints.reduce((t, p) => t + p.mat, 0);
+  const printMin = sheets ? num(cfg.prepMinutes) + prints.reduce((t, p) => t + p.minutes, 0) : 0;
+  const ins = itemsCost(f.items, insumos).total * units;
+  const extra = f.extras.reduce((t, e) => t + num(e.cost), 0) * units;
+  const asmMin = num(f.minutes) * units;
+  const margin = f.margin === "" ? num(cfg.margin) : num(f.margin);
+  const otherCost = ins + extra + (asmMin / 60) * (hour + fixedHour);
+  const otherPrice = otherCost > 0 ? suggested(otherCost, margin, cfg.commission) : 0;
+  const auto = round2(printPrice + otherPrice);
+  const total = num(f.final) > 0 ? round2(num(f.final)) : auto;
+  const minutes = printMin + asmMin;
+  const labor = (minutes / 60) * hour, fixed = (minutes / 60) * fixedHour;
+  const cost = printMat + ins + extra + labor + fixed;
+  return { units, prints, sheets, printPrice, printMat, ins, extra, minutes, labor, fixed, cost, margin, otherPrice, auto, total,
+    each: units ? total / units : 0, profit: total - cost, profitPct: total > 0 ? ((total - cost) / total) * 100 : 0 };
+}
+
+function printDesc(p) {
+  const size = p.round ? `${fmt(p.w, 1)} cm de diâmetro` : `${fmt(p.w, 1)} × ${fmt(p.h, 1)} cm`;
+  return `${p.name || "Impressão"} ${p.round ? "redondo " : ""}${size}${num(p.per) > 1 ? ` (${num(p.per)} por unidade)` : ""} — ${p.paper?.name || ""}`;
+}
+
 function Papelaria({ db, setToast, storeName }) {
   const { cfg, insumos } = db;
   const papers = db.papers.filter((p) => p.active);
-  const [f, setF] = useState({ product: "adesivo", shape: "ret", w: "", h: "", qty: "", paper: papers[0]?.id || "", hole: false, customer: "", phone: "" });
+  const [f, setF] = useState(() => clone(EMPTY));
+  const [show, setShow] = useState(0); // parte impressa desenhada no resultado
   const set = (o) => setF((x) => ({ ...x, ...o }));
-  const paper = papers.find((p) => p.id === f.paper) || papers[0];
-  const round = f.shape === "red";
-  const w = num(f.w) * 10, h = (round ? num(f.w) : num(f.h)) * 10; // cm → mm
-  const L = w > 0 && h > 0 ? layout(cfg.sheet, w, h, round) : null;
-  const Q = L && L.per && num(f.qty) > 0 ? sheetQuote({ qty: f.qty, per: L.per, paper, insumos, cfg }) : null;
+  const setPrint = (k, o) => setF((x) => ({ ...x, prints: x.prints.map((p, j) => (j === k ? { ...p, ...o } : p)) }));
+  const Q = calcQuote(f, db);
+  const P = Q.prints[Math.min(show, Q.prints.length - 1)];
+  const ok = Q.units > 0 && Q.total > 0 && !Q.prints.some((p) => p.w && (!p.L || !p.L.per));
   const [quotes, setQuotes] = useState(null);
   const loadQuotes = () => supabase.from("orc_quotes").select("*").order("created_at", { ascending: false }).limit(50).then(({ data }) => setQuotes(data || []));
   useEffect(() => { loadQuotes(); }, []);
 
-  const prodName = PRODUCTS.find(([k]) => k === f.product)?.[1] || "";
-  const size = round ? `${fmt(f.w, 1)} cm de diâmetro` : `${fmt(f.w, 1)} × ${fmt(f.h, 1)} cm`;
-  const desc = Q ? `${Q.qty} ${prodName.toLowerCase()}${Q.qty > 1 ? (f.product === "cartao" ? "ões" : "s") : ""} ${round ? "redondo" + (Q.qty > 1 ? "s" : "") + " " : ""}${size}${f.product === "tag" && f.hole ? ", com furo" : ""} — ${paper?.name || ""}` : "";
-  const msg = (q) => [`Olá${q.customer ? `, ${q.customer.trim()}` : ""}! 😊`, `Segue o orçamento${storeName ? ` da *${storeName}*` : ""}:`, "", `• ${q.desc}`, `*Total: ${brl(q.total)}*`, "", "Qualquer dúvida, estou à disposição."].join("\n");
+  const title = f.title.trim() || (Q.prints.length === 1 && Q.prints[0].sheets ? printDesc(Q.prints[0]) : "Produto personalizado");
+  const msg = (q) => [`Olá${q.customer ? `, ${q.customer.trim()}` : ""}! 😊`, `Segue o orçamento${storeName ? ` da *${storeName}*` : ""}:`, "",
+    `• ${q.units} × ${q.title}${q.units > 1 ? ` — ${brl(q.total / q.units)} cada` : ""}`, ...(q.details ? [q.details.trim()] : []),
+    `*Total: ${brl(q.total)}*`, "", "Qualquer dúvida, estou à disposição."].join("\n");
   const waUrl = (q) => { const d = String(q.phone || "").replace(/\D/g, ""); return `https://wa.me/${d ? (d.length <= 11 ? "55" + d : d) : ""}?text=${encodeURIComponent(msg(q))}`; };
+  const current = { customer: f.customer, phone: f.phone, units: Q.units, title, details: f.details, total: Q.total };
 
   async function save() {
-    if (!Q) return;
-    const row = { kind: "papelaria", customer: f.customer.trim(), phone: f.phone.trim(), total: round2(Q.price), sheets: Q.sheets,
-      data: { desc, product: f.product, shape: f.shape, w: num(f.w), h: round ? num(f.w) : num(f.h), qty: Q.qty, hole: f.hole, paper: paper?.name, per: L.per, cols: L.cols, rows: L.rows, rotated: L.rotated, cost: round2(Q.cost), profit: round2(Q.profit) } };
+    if (!ok) return;
+    const row = { kind: "livre", customer: f.customer.trim(), phone: f.phone.trim(), total: Q.total, sheets: Q.sheets,
+      data: { desc: `${Q.units} × ${title}`, title, units: Q.units, details: f.details, cost: round2(Q.cost), profit: round2(Q.profit),
+        prints: Q.prints.filter((p) => p.sheets).map((p) => ({ desc: printDesc(p), per_sheet: p.L.per, sheets: p.sheets })), form: f } };
     const { error } = await supabase.from("orc_quotes").insert(row);
     if (error) return setToast("Erro ao salvar: " + error.message);
     setToast("Orçamento salvo"); loadQuotes();
@@ -108,61 +156,113 @@ function Papelaria({ db, setToast, storeName }) {
     if (!confirm(`Excluir o orçamento nº ${q.number}?`)) return;
     await supabase.from("orc_quotes").delete().eq("id", q.id); loadQuotes();
   }
+  function open(q) {
+    if (!q.data?.form) return setToast("Esse orçamento é antigo e não pode ser reaberto.");
+    setF({ ...clone(EMPTY), ...clone(q.data.form) }); setShow(0); window.scrollTo({ top: 0, behavior: "smooth" });
+    setToast(`Orçamento nº ${q.number} aberto — altere e salve como novo`);
+  }
 
   if (!papers.length) return <p className="ad-alert">Cadastre ao menos um papel em “Papéis por folha”.</p>;
   return (
     <>
       <div className="q-calc">
-        <Card title="Novo orçamento" desc="Tamanho e quantidade do cliente. A conta respeita a área de corte do Silhouette e o espaçamento entre as peças.">
-          <div className="ad-grid2">
-            <Field label="Produto"><select value={f.product} onChange={(e) => set({ product: e.target.value })}>{PRODUCTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-            <Field label="Papel"><select value={paper?.id} onChange={(e) => set({ paper: e.target.value })}>{papers.map((p) => <option key={p.id} value={p.id}>{p.name} — {brl(p.price_sheet)} a folha</option>)}</select></Field>
-          </div>
-          <div className="ad-seg q-shape">
-            <button className={!round ? "on" : ""} onClick={() => set({ shape: "ret" })}>Retangular / quadrado</button>
-            <button className={round ? "on" : ""} onClick={() => set({ shape: "red" })}>Redondo</button>
-          </div>
-          <div className="ad-grid2">
-            {round ? <Field label="Diâmetro (cm)"><input inputMode="decimal" value={f.w} onChange={(e) => set({ w: e.target.value })} placeholder="5" /></Field> : <>
-              <Field label="Largura (cm)"><input inputMode="decimal" value={f.w} onChange={(e) => set({ w: e.target.value })} placeholder="5" /></Field>
-              <Field label="Altura (cm)"><input inputMode="decimal" value={f.h} onChange={(e) => set({ h: e.target.value })} placeholder="6" /></Field>
-            </>}
-            <Field label="Quantidade"><input inputMode="numeric" value={f.qty} onChange={(e) => set({ qty: e.target.value })} placeholder="20" /></Field>
-            {f.product === "tag" && <label className="ad-check q-hole"><input type="checkbox" checked={f.hole} onChange={(e) => set({ hole: e.target.checked })} /> Tag com furo</label>}
-          </div>
-          <div className="ad-grid2">
-            <Field label="Cliente (opcional)"><input value={f.customer} onChange={(e) => set({ customer: e.target.value })} /></Field>
-            <Field label="WhatsApp (opcional)"><input inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="(41) 99999-9999" /></Field>
-          </div>
-        </Card>
+        <div className="q-col">
+          <Card title="Produto" desc="Qualquer produto de papelaria ou lembrancinha, mesmo que não esteja no site.">
+            <Field label="O que o cliente pediu"><input value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Lembrancinha caixa milk, adesivo, tag…" /></Field>
+            <div className="ad-grid2">
+              <Field label="Quantidade (unidades)"><input inputMode="numeric" value={f.units} onChange={(e) => set({ units: e.target.value })} placeholder="20" /></Field>
+              <Field label="Cliente (opcional)"><input value={f.customer} onChange={(e) => set({ customer: e.target.value })} /></Field>
+            </div>
+            <div className="ad-grid2">
+              <Field label="WhatsApp (opcional)"><input inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="(41) 99999-9999" /></Field>
+              <Field label="Detalhes para o cliente (opcional)"><input value={f.details} onChange={(e) => set({ details: e.target.value })} placeholder="Ex.: tema safári, com nome" /></Field>
+            </div>
+          </Card>
 
-        <Card title="Resultado">
-          <div className="q-result">
-            <SheetSvg sheet={cfg.sheet} L={L} />
-            <div className="q-nums">
-              {!L ? <p className="ad-muted">Informe o tamanho da peça.</p> : !L.per ? <p className="ad-alert">Essa peça não cabe na área de corte da folha ({fmt(usableArea(cfg.sheet).w / 10, 1)} × {fmt(usableArea(cfg.sheet).h / 10, 1)} cm).</p> : <>
-                <p className="q-big"><strong>{L.per}</strong> por folha <span className="ad-muted">({L.cols} × {L.rows}{L.rotated ? ", peça deitada" : ""})</span></p>
-                {L.alt.per !== L.per && <p className="ad-muted q-small">Na outra posição caberiam {L.alt.per}.</p>}
-                {Q ? <>
-                  <p className="q-big"><strong>{Q.sheets}</strong> folha{Q.sheets > 1 ? "s" : ""} <span className="ad-muted">{Q.spare > 0 ? `(sobram ${Q.spare} peça${Q.spare > 1 ? "s" : ""})` : ""}</span></p>
-                  <p className="q-price">Preço ao cliente <strong>{brl(Q.price)}</strong></p>
-                  <dl className="q-dl">
-                    <div><dt>Materiais ({Q.sheets} × {brl(itemsCost(paper.items, insumos).total)})</dt><dd>{brl(Q.materials)}</dd></div>
-                    <div><dt>Mão de obra ({Q.minutes} min)</dt><dd>{brl(Q.labor)}</dd></div>
-                    <div><dt>Contas fixas ({Q.minutes} min)</dt><dd>{brl(Q.fixed)}</dd></div>
-                    <div className="tot"><dt>Custo real</dt><dd>{brl(Q.cost)}</dd></div>
-                    <div className={`tot ${Q.profit < 0 ? "neg" : ""}`}><dt>Lucro</dt><dd>{brl(Q.profit)} ({pct(Q.profitPct)})</dd></div>
-                  </dl>
-                  <p className="ad-muted q-small">O cliente vê só o preço. As folhas e o custo ficam só para você.</p>
-                  <div className="ad-row">
-                    <button className="ad-btn" onClick={save}>Salvar orçamento</button>
-                    <a className="ad-btn ghost" href={waUrl({ ...f, desc, total: Q.price })} target="_blank" rel="noopener noreferrer">Enviar pelo WhatsApp</a>
+          <Card title="Partes impressas" desc="Cada parte que vai para a folha (adesivo, tag, rótulo, caixinha…). As folhas seguem a área de corte do Silhouette e são cobradas pelo preço do papel.">
+            {f.prints.map((p, k) => {
+              const R = Q.prints[k], round = p.shape === "red";
+              return (
+                <div key={k} className={`q-print ${show === k ? "on" : ""}`} onFocus={() => setShow(k)} onClick={() => setShow(k)}>
+                  <div className="q-print-head">
+                    <input className="q-print-name" value={p.name} onChange={(e) => setPrint(k, { name: e.target.value })} placeholder="Nome da parte" aria-label="Nome da parte impressa" />
+                    <button className="ad-btn ghost sm danger" onClick={(e) => { e.stopPropagation(); set({ prints: f.prints.filter((_, j) => j !== k) }); setShow(0); }} aria-label="Remover parte">✕</button>
                   </div>
-                </> : <p className="ad-muted">Informe a quantidade.</p>}
+                  <div className="ad-seg q-shape">
+                    <button className={!round ? "on" : ""} onClick={() => setPrint(k, { shape: "ret" })}>Retangular</button>
+                    <button className={round ? "on" : ""} onClick={() => setPrint(k, { shape: "red" })}>Redondo</button>
+                  </div>
+                  <div className="q-print-grid">
+                    {round ? <Field label="Diâmetro (cm)"><input inputMode="decimal" value={p.w} onChange={(e) => setPrint(k, { w: e.target.value })} placeholder="5" /></Field> : <>
+                      <Field label="Largura (cm)"><input inputMode="decimal" value={p.w} onChange={(e) => setPrint(k, { w: e.target.value })} placeholder="5" /></Field>
+                      <Field label="Altura (cm)"><input inputMode="decimal" value={p.h} onChange={(e) => setPrint(k, { h: e.target.value })} placeholder="6" /></Field>
+                    </>}
+                    <Field label="Peças por unidade"><input inputMode="numeric" value={p.per} onChange={(e) => setPrint(k, { per: e.target.value })} placeholder="1" /></Field>
+                  </div>
+                  <Field label="Papel"><select value={R.paper?.id} onChange={(e) => setPrint(k, { paper: e.target.value })}>{papers.map((x) => <option key={x.id} value={x.id}>{x.name} — {brl(x.price_sheet)} a folha</option>)}</select></Field>
+                  {R.L && (R.L.per ? <p className="q-print-res">{R.L.per} por folha{R.sheets ? <> · <strong>{R.sheets} folha{R.sheets > 1 ? "s" : ""}</strong> · {brl(R.price)}</> : ""}</p>
+                    : <p className="ad-alert">Não cabe na área de corte ({fmt(usableArea(cfg.sheet).w / 10, 1)} × {fmt(usableArea(cfg.sheet).h / 10, 1)} cm).</p>)}
+                </div>
+              );
+            })}
+            <button className="ad-link" onClick={() => { set({ prints: [...f.prints, { ...PRINT, name: "" }] }); setShow(f.prints.length); }}>+ Adicionar parte impressa</button>
+          </Card>
+
+          <Card title="Materiais e montagem (por unidade)" desc="O que vai em cada unidade além da impressão. Entra no preço pelo custo + margem.">
+            <ItemsEditor items={f.items} setItems={(items) => set({ items })} insumos={insumos} />
+            <div className="q-extras">
+              <p className="q-sub">Itens fora da base (comprados só para esse pedido)</p>
+              {f.extras.map((e, k) => (
+                <div key={k} className="q-item fixed">
+                  <input value={e.name} onChange={(ev) => set({ extras: f.extras.map((x, j) => (j === k ? { ...x, name: ev.target.value } : x)) })} placeholder="Ex.: caixinha acrílica" aria-label="Item" />
+                  <input inputMode="decimal" value={e.cost} onChange={(ev) => set({ extras: f.extras.map((x, j) => (j === k ? { ...x, cost: ev.target.value } : x)) })} placeholder="R$ por unidade" aria-label="Custo por unidade" />
+                  <button className="ad-btn ghost sm danger" onClick={() => set({ extras: f.extras.filter((_, j) => j !== k) })} aria-label="Remover">✕</button>
+                </div>
+              ))}
+              <button className="ad-link" onClick={() => set({ extras: [...f.extras, { name: "", cost: "" }] })}>+ Adicionar item avulso</button>
+            </div>
+            <div className="ad-grid2">
+              <Field label="Montagem por unidade (min)" hint="Cortar, dobrar, colar, embalar…"><input inputMode="decimal" value={f.minutes} onChange={(e) => set({ minutes: e.target.value })} placeholder="0" /></Field>
+              <Field label="Margem deste orçamento (%)" hint={`Vazio = padrão (${pct(cfg.margin)})`}><input inputMode="decimal" value={f.margin} onChange={(e) => set({ margin: e.target.value })} placeholder={String(cfg.margin)} /></Field>
+            </div>
+          </Card>
+        </div>
+
+        <div className="q-sticky"><Card title="Resultado">
+          <div className="q-result">
+            <div>
+              <SheetSvg sheet={cfg.sheet} L={P?.L?.per ? P.L : null} />
+              {P?.L?.per ? <p className="ad-muted q-small q-center">{P.name || "Parte impressa"}: {P.L.per} por folha ({P.L.cols} × {P.L.rows}{P.L.rotated ? ", deitada" : ""}){P.L.alt.per !== P.L.per ? ` · na outra posição ${P.L.alt.per}` : ""}</p> : null}
+            </div>
+            <div className="q-nums">
+              {!Q.units ? <p className="ad-muted">Informe a quantidade de unidades.</p> : Q.total <= 0 ? <p className="ad-muted">Adicione uma parte impressa, materiais ou tempo de montagem.</p> : <>
+                {Q.sheets > 0 && <p className="q-big"><strong>{Q.sheets}</strong> folha{Q.sheets > 1 ? "s" : ""} no total</p>}
+                <p className="q-price">Preço ao cliente <strong>{brl(Q.total)}</strong></p>
+                {Q.units > 1 && <p className="ad-muted">{brl(Q.each)} cada ({Q.units} unidades)</p>}
+                <dl className="q-dl">
+                  {Q.prints.filter((p) => p.sheets).map((p, k) => <div key={k}><dt>{p.name || "Impressão"}: {p.sheets} folha{p.sheets > 1 ? "s" : ""} × {brl(p.paper?.price_sheet)}</dt><dd>{brl(p.price)}</dd></div>)}
+                  {Q.otherPrice > 0 && <div><dt>Materiais e montagem (margem {pct(Q.margin)})</dt><dd>{brl(Q.otherPrice)}</dd></div>}
+                </dl>
+                <Field label="Ajustar preço final (opcional)" hint={num(f.final) > 0 ? `Calculado: ${brl(Q.auto)}` : "Para arredondar ou dar desconto"}><input inputMode="decimal" value={f.final} onChange={(e) => set({ final: e.target.value })} placeholder={fmt(Q.auto)} /></Field>
+                <dl className="q-dl">
+                  <div><dt>Papel e tinta</dt><dd>{brl(Q.printMat)}</dd></div>
+                  {Q.ins > 0 && <div><dt>Insumos</dt><dd>{brl(Q.ins)}</dd></div>}
+                  {Q.extra > 0 && <div><dt>Itens avulsos</dt><dd>{brl(Q.extra)}</dd></div>}
+                  <div><dt>Mão de obra ({fmt(Q.minutes, 0)} min)</dt><dd>{brl(Q.labor)}</dd></div>
+                  <div><dt>Contas fixas</dt><dd>{brl(Q.fixed)}</dd></div>
+                  <div className="tot"><dt>Custo real</dt><dd>{brl(Q.cost)}</dd></div>
+                  <div className={`tot ${Q.profit < 0 ? "neg" : ""}`}><dt>Lucro</dt><dd>{brl(Q.profit)} ({pct(Q.profitPct)})</dd></div>
+                </dl>
+                <p className="ad-muted q-small">O cliente vê só o preço. Folhas, custo e lucro ficam só para você.</p>
+                <div className="ad-row">
+                  <button className="ad-btn" onClick={save} disabled={!ok}>Salvar orçamento</button>
+                  <a className="ad-btn ghost" href={waUrl(current)} target="_blank" rel="noopener noreferrer">Enviar pelo WhatsApp</a>
+                  <button className="ad-btn ghost" onClick={() => { setF(clone(EMPTY)); setShow(0); }}>Limpar</button>
+                </div>
               </>}
             </div>
           </div>
-        </Card>
+        </Card></div>
       </div>
 
       <Card title="Orçamentos salvos">
@@ -172,10 +272,11 @@ function Papelaria({ db, setToast, storeName }) {
               <li key={q.id}>
                 <div className="ad-pinfo">
                   <strong>Nº {q.number} · {brl(q.total)}{q.customer ? ` · ${q.customer}` : ""}</strong>
-                  <span className="ad-muted">{q.data?.desc} · {q.sheets} folha(s) · {new Date(q.created_at).toLocaleDateString("pt-BR")}</span>
+                  <span className="ad-muted">{q.data?.desc}{q.sheets ? ` · ${q.sheets} folha(s)` : ""} · {new Date(q.created_at).toLocaleDateString("pt-BR")}</span>
                 </div>
                 <div className="ad-pactions">
-                  <a className="ad-btn ghost sm" href={waUrl({ ...q, desc: q.data?.desc })} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                  {q.data?.form && <button className="ad-btn ghost sm" onClick={() => open(q)}>Abrir</button>}
+                  <a className="ad-btn ghost sm" href={waUrl({ ...q, units: q.data?.units || 1, title: q.data?.title || q.data?.desc, details: q.data?.details })} target="_blank" rel="noopener noreferrer">WhatsApp</a>
                   <button className="ad-btn ghost sm danger" onClick={() => del(q)}>Excluir</button>
                 </div>
               </li>
@@ -304,7 +405,7 @@ function Insumos({ db, setDb, setToast }) {
     [...recipes, ...papers].forEach((r) => (r.items || []).forEach((i) => { m[i.insumo_id] = (m[i.insumo_id] || 0) + 1; }));
     return m;
   }, [recipes, papers]);
-  const old = insumos.filter((i) => days(i.updated_at) > 180).length;
+  const old = insumos.filter((i) => days(i.updated_at) > 365).length;
   async function save(f) {
     if (!f.name.trim()) return setToast("Dê um nome ao insumo.");
     if (!(num(f.pack_qty) > 0)) return setToast("A quantidade do pacote precisa ser maior que zero.");
@@ -325,7 +426,7 @@ function Insumos({ db, setDb, setToast }) {
   return (
     <Card title="Insumos" desc="Preço do pacote ÷ quantidade = custo unitário. Mudou um preço? Todos os produtos e papéis que usam o insumo se recalculam."
       aside={<button className="ad-btn" onClick={() => setEdit({ name: "", category: "material", pack_price: "", pack_qty: "", unit: "un", link: "", notes: "" })}>+ Novo insumo</button>}>
-      {old > 0 && <p className="ad-alert">{old} insumo(s) sem atualização de preço há mais de 6 meses (marcados com ⚠).</p>}
+      {old > 0 && <p className="ad-alert">{old} insumo(s) sem atualização de preço há mais de 1 ano (marcados com ⚠).</p>}
       <input className="ad-input" placeholder="Buscar insumo" value={q} onChange={(e) => setQ(e.target.value)} />
       {edit && <InsumoForm f={edit} onSave={save} onCancel={() => setEdit(null)} onDel={edit.id ? () => del(edit) : null} />}
       {CATS.map(([cat, lab]) => {
@@ -341,7 +442,7 @@ function Insumos({ db, setDb, setToast }) {
                   <span><strong>{i.name}</strong>{i.notes && <em className="q-note"> · {i.notes}</em>}</span>
                   <span data-l="Pacote">{brl(i.pack_price)} / {fmt(i.pack_qty, 3)} {i.unit}</span>
                   <span data-l="Unitário"><strong>{unitCost(i) < 0.1 ? `R$ ${fmt(unitCost(i), 4)}` : brl(unitCost(i))}</strong></span>
-                  <span data-l="Atualizado">{days(i.updated_at) > 180 ? "⚠ " : ""}{new Date(i.updated_at).toLocaleDateString("pt-BR")}</span>
+                  <span data-l="Atualizado">{days(i.updated_at) > 365 ? "⚠ " : ""}{new Date(i.updated_at).toLocaleDateString("pt-BR")}</span>
                 </button>
               ))}
             </div>
