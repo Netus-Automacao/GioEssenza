@@ -1121,3 +1121,59 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 .sv-paper button.on{background:var(--ad-brand);border-color:var(--ad-brand);color:#fff}
 .sv-paper small{flex-basis:100%;color:var(--ad-muted);font-size:.78rem}
 .sv-paper .sv-margin{display:inline-flex;align-items:center;gap:.4rem;margin-left:.6rem;font-weight:600;cursor:pointer}
+
+/* ===== Orçamentos ===== */
+.q-tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.q-tabs button{border:1px solid var(--ad-line);background:#fff;border-radius:999px;padding:.5rem .95rem;font:inherit;font-size:.9rem;cursor:pointer;color:inherit}
+.q-tabs button.on{background:var(--ad-brand);border-color:var(--ad-brand);color:#fff;font-weight:600}
+.q-tabs .q-soon{opacity:.55;cursor:default}
+.q-calc{display:grid;gap:1rem}
+@media(min-width:1100px){.q-calc{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:start}}
+.q-shape{margin:.2rem 0 .8rem}
+.q-hole{align-self:end;padding-bottom:.6rem}
+.q-result{display:grid;gap:1rem;align-items:start}
+@media(min-width:640px){.q-result{grid-template-columns:minmax(150px,220px) minmax(0,1fr)}}
+.q-sheet{width:100%;max-width:220px;height:auto;display:block;margin:0 auto}
+.q-paper{fill:#fff;stroke:#bdb7a9;stroke-width:.8}
+.q-safe{fill:#D8E0C6;opacity:.55}
+.q-mark{fill:#222}
+.q-markl{fill:none;stroke:#222;stroke-width:1.2}
+.q-piece{fill:#fff;stroke:var(--ad-brand);stroke-width:.8}
+.q-big{margin:0 0 .3rem;font-size:1.05rem}
+.q-big strong{font-size:1.5rem;color:var(--ad-brand)}
+.q-small{font-size:.82rem;margin:.2rem 0 .6rem}
+.q-price{margin:.6rem 0 .8rem;font-size:1.05rem}
+.q-price strong{font-size:1.6rem;color:var(--ad-brand);margin-left:.4rem}
+.q-dl{margin:0 0 .8rem;display:grid;gap:.15rem}
+.q-dl div{display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0;border-bottom:1px dashed var(--ad-line);font-size:.9rem}
+.q-dl dt{opacity:.8}.q-dl dd{margin:0;white-space:nowrap}
+.q-dl .tot{font-weight:600;border-bottom-style:solid}
+.q-dl .neg dd{color:#B3261E}
+.q-h3{font-size:.98rem;margin:1rem 0 .5rem}
+.q-h3 small{font-weight:400;opacity:.6}
+.q-table{display:flex;flex-direction:column;gap:.35rem}
+.q-tr{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr));gap:.6rem;align-items:center;text-align:left;background:#fff;border:1px solid var(--ad-line);border-radius:10px;padding:.6rem .8rem;font:inherit;font-size:.9rem;color:inherit;margin:0;width:100%;box-sizing:border-box}
+.q-table.ins .q-tr{grid-template-columns:minmax(0,2.4fr) repeat(3,minmax(0,1fr))}
+button.q-tr{cursor:pointer}button.q-tr:hover{border-color:var(--ad-brand)}
+.q-th{background:none;border:0;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;opacity:.6;padding:.2rem .8rem}
+.q-tr.ok{border-left:4px solid #5B8A3C}.q-tr.low{border-left:4px solid #D9A21B}.q-tr.neg{border-left:4px solid #B3261E}
+.q-tr.neg .q-profit{color:#B3261E;font-weight:600}
+.q-tr.off{opacity:.55}
+.q-tr small{opacity:.7}
+.q-warn{color:#B3261E;font-style:normal;font-size:.8rem}
+.q-note{font-style:normal;font-size:.78rem;opacity:.65}
+@media(max-width:760px){
+  .q-tr,.q-table.ins .q-tr{grid-template-columns:1fr 1fr}
+  .q-tr>span:first-child{grid-column:1/-1}
+  .q-th{display:none}
+  .q-tr>span[data-l]::before{content:attr(data-l);display:block;font-size:.72rem;opacity:.6}
+}
+.q-items{display:grid;gap:.45rem}
+.q-item{display:grid;grid-template-columns:minmax(0,1fr) 5.5rem auto auto;gap:.45rem;align-items:center}
+.q-item.fixed{grid-template-columns:minmax(0,1fr) 7rem auto;margin-bottom:.45rem}
+.q-item select,.q-item input{min-width:0;font:inherit;padding:.5rem .6rem;border:1px solid var(--ad-line);border-radius:8px;background:#fff}
+.q-item-cost{font-size:.8rem;opacity:.75;white-space:nowrap}
+@media(max-width:600px){.q-item{grid-template-columns:minmax(0,1fr) 4.5rem auto}.q-item-cost{grid-column:1/-1;order:5}}
+.q-items-tot,.q-unit{margin:.6rem 0 0;font-size:.92rem}
+.q-form{border:1.5px solid var(--ad-brand);border-radius:12px;padding:1rem;margin:.8rem 0;background:var(--ad-soft);display:grid;gap:.6rem}
+.q-icat{margin-top:.6rem}
