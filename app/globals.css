@@ -1127,7 +1127,7 @@ button.art-gal{border:0;font:inherit;color:inherit;text-align:left;cursor:pointe
 .q-tabs button{border:1px solid var(--ad-line);background:#fff;border-radius:999px;padding:.5rem .95rem;font:inherit;font-size:.9rem;cursor:pointer;color:inherit}
 .q-tabs button.on{background:var(--ad-brand);border-color:var(--ad-brand);color:#fff;font-weight:600}
 .q-tabs .q-soon{opacity:.55;cursor:default}
-.q-calc{display:grid;gap:1rem}
+.q-calc{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
 @media(min-width:1100px){.q-calc{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:start}}
 .q-shape{margin:.2rem 0 .8rem}
 .q-hole{align-self:end;padding-bottom:.6rem}
@@ -1177,3 +1177,21 @@ button.q-tr{cursor:pointer}button.q-tr:hover{border-color:var(--ad-brand)}
 .q-items-tot,.q-unit{margin:.6rem 0 0;font-size:.92rem}
 .q-form{border:1.5px solid var(--ad-brand);border-radius:12px;padding:1rem;margin:.8rem 0;background:var(--ad-soft);display:grid;gap:.6rem}
 .q-icat{margin-top:.6rem}
+/* Orçamento livre */
+.q-col{display:grid;gap:1rem;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
+.q-col .ad-card{margin:0}
+@media(min-width:1100px){.q-sticky{position:sticky;top:1rem}}
+.q-print{border:1px solid var(--ad-line);border-radius:12px;padding:.8rem;margin-bottom:.7rem;background:#fff}
+.q-print.on{border-color:var(--ad-brand);box-shadow:0 0 0 1px var(--ad-brand)}
+.q-print-head{display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem}
+.q-print-name{flex:1;font-weight:600;border:0;border-bottom:1px dashed var(--ad-line);background:none;padding:.3rem 0;font:inherit;font-weight:600}
+.q-print-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.6rem}
+.q-print-res{margin:.4rem 0 0;font-size:.9rem}
+.q-extras{margin:.8rem 0}
+.q-sub{font-size:.85rem;font-weight:600;margin:.2rem 0 .4rem}
+.q-center{text-align:center;margin-top:.4rem}
+.q-print-name{min-width:0;width:100%}
+.q-print .q-shape{display:flex;flex-wrap:wrap;max-width:100%}
+.q-print .q-shape button{flex:1 1 auto}
+@media(max-width:700px){.q-print{padding:.6rem}.q-print-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.q-item,.q-item.fixed{grid-template-columns:minmax(0,1fr) auto}.q-item>select,.q-item.fixed>input:first-child{grid-column:1/-1}.q-item-cost{grid-column:1/-1;order:5}}
