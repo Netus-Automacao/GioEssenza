@@ -7,14 +7,20 @@ import { brl } from "@/lib/data";
 import { Card, Field } from "./ui";
 import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea } from "@/lib/orc";
 
-const SECTIONS = [["papelaria", "Orçamento"], ["encadernacao", "Encadernação"], ["insumos", "Insumos"], ["papeis", "Papéis por folha"], ["regras", "Custos e regras"]];
+/* Aba de produtos com receita: Gio = encadernação; 55 Personalizados = canecas */
+export const AREAS = {
+  encadernacao: { label: "Encadernação", title: "Produtos de encadernação", ex: "papelão, folhas do miolo, wire-o, elástico" },
+  canecas: { label: "Canecas", title: "Canecas", ex: "caneca branca, papel e tinta de sublimação, embalagem" },
+};
 const CATS = [["material", "Materiais"], ["embalagem", "Embalagens"], ["pronto", "Materiais prontos"]];
 const pct = (n) => `${(Math.round(num(n) * 10) / 10).toLocaleString("pt-BR")}%`;
 const fmt = (n, d = 2) => (Math.round(num(n) * 10 ** d) / 10 ** d).toLocaleString("pt-BR", { maximumFractionDigits: d });
 const days = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 864e5) : 9999);
 const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export default function Quotes({ setToast, storeName = "" }) {
+export default function Quotes({ setToast, storeName = "", area = "encadernacao" }) {
+  const A = AREAS[area] || AREAS.encadernacao;
+  const SECTIONS = [["papelaria", "Orçamento"], ["receitas", A.label], ["insumos", "Insumos"], ["papeis", "Papéis por folha"], ["regras", "Custos e regras"]];
   const [sec, setSec] = useState("papelaria");
   const [db, setDb] = useState(null); // { cfg, insumos, papers, recipes }
   const [err, setErr] = useState("");
@@ -24,7 +30,7 @@ export default function Quotes({ setToast, storeName = "" }) {
       supabase.from("orc_config").select("data").eq("id", 1).maybeSingle(),
       supabase.from("orc_insumos").select("*").order("position").order("name"),
       supabase.from("orc_papers").select("*").order("position"),
-      supabase.from("orc_recipes").select("*").order("position"),
+      supabase.from("orc_recipes").select("*").eq("area", area).order("position"),
     ]);
     const e = c.error || i.error || p.error || r.error;
     if (e) { setErr(/relation|does not exist/i.test(e.message) ? "As tabelas de orçamento ainda não foram criadas no banco (supabase/migration_orcamentos.sql)." : e.message); return; }
@@ -35,7 +41,7 @@ export default function Quotes({ setToast, storeName = "" }) {
   if (err) return <><h1 className="ad-h1">Orçamentos</h1><p className="ad-alert">{err}</p></>;
   if (!db) return <><h1 className="ad-h1">Orçamentos</h1><p className="ad-muted">Carregando…</p></>;
   const dbx = { ...db, insumos: applyLoss(db.insumos, db.cfg) }; // custo unitário com a perda
-  const props = { db: dbx, setDb, reload: load, setToast, storeName };
+  const props = { db: dbx, setDb, reload: load, setToast, storeName, area, A };
   return (
     <>
       <h1 className="ad-h1">Orçamentos</h1>
@@ -44,7 +50,7 @@ export default function Quotes({ setToast, storeName = "" }) {
         <button className="q-soon" disabled title="Em breve">Topo de bolo · em breve</button>
       </div>
       {sec === "papelaria" && <Papelaria {...props} />}
-      {sec === "encadernacao" && <Encadernacao {...props} />}
+      {sec === "receitas" && <Encadernacao {...props} />}
       {sec === "insumos" && <Insumos {...props} />}
       {sec === "papeis" && <Papeis {...props} />}
       {sec === "regras" && <Regras {...props} />}
@@ -317,13 +323,14 @@ function ItemsEditor({ items, setItems, insumos }) {
 const cleanItems = (items) => items.filter((i) => i.insumo_id && num(i.qty) > 0).map((i) => ({ insumo_id: i.insumo_id, qty: num(i.qty) }));
 
 /* ---------- encadernação ---------- */
-function Encadernacao({ db, setDb, setToast }) {
+function Encadernacao({ db, setDb, setToast, area, A }) {
   const { cfg, insumos, recipes } = db;
   const [open, setOpen] = useState(null);
-  if (open) return <RecipeEditor r={open} db={db} onClose={(saved) => { setOpen(null); if (saved) setDb((d) => ({ ...d, recipes: saved === "del" ? d.recipes.filter((x) => x.id !== open.id) : open.id ? d.recipes.map((x) => (x.id === saved.id ? saved : x)) : [...d.recipes, saved] })); }} setToast={setToast} />;
+  if (open) return <RecipeEditor r={open} db={db} area={area} onClose={(saved) => { setOpen(null); if (saved) setDb((d) => ({ ...d, recipes: saved === "del" ? d.recipes.filter((x) => x.id !== open.id) : open.id ? d.recipes.map((x) => (x.id === saved.id ? saved : x)) : [...d.recipes, saved] })); }} setToast={setToast} />;
   return (
-    <Card title="Produtos de encadernação" desc={`Custo completo = materiais + horas × (mão de obra ${brl(rates(cfg).hour)}/h + contas fixas ${brl(rates(cfg).fixedHour)}/h). Preço sugerido com margem de ${pct(cfg.margin)} do preço.`}
-      aside={<button className="ad-btn" onClick={() => setOpen({ name: "", sale_price: 0, hours: 1, items: [], margin: null, area: "encadernacao" })}>+ Novo produto</button>}>
+    <Card title={A.title} desc={`Custo completo = materiais + horas × (mão de obra ${brl(rates(cfg).hour)}/h + contas fixas ${brl(rates(cfg).fixedHour)}/h). Preço sugerido com margem de ${pct(cfg.margin)} do preço.`}
+      aside={<button className="ad-btn" onClick={() => setOpen({ name: "", sale_price: 0, hours: 1, items: [], margin: null, area })}>+ Novo produto</button>}>
+      {!recipes.length && <p className="ad-muted">Nenhum produto ainda. Toque em “+ Novo produto”, informe o preço de venda e as horas, e monte a receita com os insumos (ex.: {A.ex}).</p>}
       <div className="q-table">
         <div className="q-tr q-th"><span>Produto</span><span>Custo completo</span><span>Vende por</span><span>Lucro</span><span>Sugerido</span></div>
         {recipes.map((r) => {
@@ -345,14 +352,14 @@ function Encadernacao({ db, setDb, setToast }) {
   );
 }
 
-function RecipeEditor({ r, db, onClose, setToast }) {
+function RecipeEditor({ r, db, onClose, setToast, area = "encadernacao" }) {
   const { cfg, insumos } = db;
   const [f, setF] = useState({ ...r, items: (r.items || []).map((i) => ({ ...i })), margin: r.margin ?? "" });
   const set = (o) => setF((x) => ({ ...x, ...o }));
   const c = recipeCost({ ...f, items: cleanItems(f.items), margin: f.margin === "" ? null : f.margin }, insumos, cfg);
   async function save() {
     if (!f.name.trim()) return setToast("Dê um nome ao produto.");
-    const row = { name: f.name.trim(), sale_price: num(f.sale_price), hours: num(f.hours), margin: f.margin === "" ? null : num(f.margin), items: cleanItems(f.items), notes: f.notes || "", area: "encadernacao", updated_at: new Date().toISOString() };
+    const row = { name: f.name.trim(), sale_price: num(f.sale_price), hours: num(f.hours), margin: f.margin === "" ? null : num(f.margin), items: cleanItems(f.items), notes: f.notes || "", area, updated_at: new Date().toISOString() };
     const q = r.id ? supabase.from("orc_recipes").update(row).eq("id", r.id) : supabase.from("orc_recipes").insert({ ...row, position: 999 });
     const { data, error } = await q.select().single();
     if (error) return setToast("Erro ao salvar: " + error.message);
