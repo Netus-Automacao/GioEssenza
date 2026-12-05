@@ -165,7 +165,6 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           </div>
           {!available && <p className="unavail">Produto indisponível no momento.</p>}
 
-          {(persoOn || kits.length > 1 || groups.length > 0 || options.length > 0 || fields.length > 0 || !!mioloCat || !!artFolder) && <h2 className="perso-title">Personalize o seu pedido</h2>}
           {kits.length > 1 && (
             <fieldset className="pick">
               <legend>Quantidade do kit</legend>
