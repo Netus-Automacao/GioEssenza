@@ -392,6 +392,11 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
             {ART_FOLDERS.map((f) => <option key={f.id} value={f.id}>Artes da pasta: {f.name}</option>)}
           </select>
         </Field>
+        {p.specs.art_folder && (
+          <Field label="Texto da escolha de arte" hint={`Aparece no botão como “Escolher …”. Vazio = “Escolher ${ART_FOLDERS.find((f) => f.id === p.specs.art_folder)?.art || "a arte"}”.`}>
+            <input value={p.specs.art_label || ""} maxLength={60} placeholder={ART_FOLDERS.find((f) => f.id === p.specs.art_folder)?.art || "a arte"} onChange={(e) => set({ specs: { ...p.specs, art_label: e.target.value } })} />
+          </Field>
+        )}
         <Field label="Prazo de confecção" hint="Ex.: 7 a 10 dias úteis após a confirmação. No site aparece junto o aviso: “É necessário verificar a disponibilidade da agenda da semana.”">
           <input value={p.specs.prazo || ""} maxLength={120} onChange={(e) => set({ specs: { ...p.specs, prazo: e.target.value } })} />
         </Field>
