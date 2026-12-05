@@ -1,4 +1,4 @@
--- Gio Essenza — Orçamentos (fase 1): insumos, papéis vendidos por folha, receitas de encadernação,
+-- Orçamentos: insumos, papéis vendidos por folha, receitas (encadernação ou canecas),
 -- configurações de custo e orçamentos salvos. Tudo restrito às administradoras (is_admin()).
 -- Pode rodar de novo sem duplicar a estrutura.
 
