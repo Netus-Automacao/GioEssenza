@@ -31,6 +31,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [mode, setMode] = useState({});       // campo -> "single" | "each"
   const [cf, setCf] = useState({});           // "campo-unidade" -> texto
   const [perso, setPerso] = useState("");
+  const persoOn = !!p.specs?.perso_field; // campo livre de nome/frase: só quando ligado no cadastro do produto
   const artFolder = p.specs?.art_folder || "";
   const [art, setArt] = useState(null);       // arte escolhida (opcional)
   const [artOpen, setArtOpen] = useState(false);
@@ -110,7 +111,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     });
     if (miolo) lines.push(`Miolo: ${[miolo.product, miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
     if (art) lines.push(`Arte: ${art.label} (${art.gallery})`);
-    const per = perso.split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" / ");
+    const per = !persoOn ? "" : perso.split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" / ");
     if (per) lines.push(`Personalização: ${per}`);
     const key = JSON.stringify([p.id, lines]);
     addToCart({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price, lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "" });
@@ -164,7 +165,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           </div>
           {!available && <p className="unavail">Produto indisponível no momento.</p>}
 
-          <h2 className="perso-title">Personalize o seu pedido</h2>
+          {(persoOn || kits.length > 1 || groups.length > 0 || options.length > 0 || fields.length > 0 || !!mioloCat || !!artFolder) && <h2 className="perso-title">Personalize o seu pedido</h2>}
           {kits.length > 1 && (
             <fieldset className="pick">
               <legend>Quantidade do kit</legend>
@@ -281,12 +282,14 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           {artOpen && <ArtPicker folder={artFolder} types={s.mockups} onClose={closePicker}
             onPick={(a) => { setArt(a); setErr(""); setAdded(false); closePicker(); }} />}
 
-          <fieldset className="pick perso">
-            <legend>Nome ou frase para personalização <em>(opcional)</em></legend>
-            <textarea className="opt-input" rows={2} maxLength={300} value={perso} placeholder="Ex.: Maria Clara · 1 aninho · 15/03"
-              onChange={(e) => { setPerso(e.target.value); setErr(""); setAdded(false); }} />
-            {perso.length > 240 && <small className="count">{perso.length}/300</small>}
-          </fieldset>
+          {persoOn && (
+            <fieldset className="pick perso">
+              <legend>Nome ou frase para personalização <em>(opcional)</em></legend>
+              <textarea className="opt-input" rows={2} maxLength={300} value={perso} placeholder="Ex.: Maria Clara · 1 aninho · 15/03"
+                onChange={(e) => { setPerso(e.target.value); setErr(""); setAdded(false); }} />
+              {perso.length > 240 && <small className="count">{perso.length}/300</small>}
+            </fieldset>
+          )}
 
           {err && <p className="err" role="alert">{err}</p>}
           {available && (

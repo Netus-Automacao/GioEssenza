@@ -443,7 +443,9 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
         {p.stock_enabled && <Field label="Quantidade disponível"><input type="number" min="0" step="1" value={p.stock} onChange={(e) => set({ stock: e.target.value })} /></Field>}
       </Card>
       <Card title="Especificações técnicas"><Specs value={p.specs} onChange={(specs) => set({ specs })} /></Card>
-      <Card title="Personalização"><CustomFields value={p.custom_fields} onChange={(custom_fields) => set({ custom_fields })} isKit={p.sale_type === "kit"} /></Card>
+      <Card title="Personalização">
+        <Toggle label="Campo “Nome ou frase para personalização”" hint="Ligado, aparece na página do produto um campo livre (opcional) para o cliente escrever nome, frase ou data. Desligado, o cliente só escolhe as opções e adiciona ao carrinho." checked={!!p.specs.perso_field} onChange={(v) => set({ specs: { ...p.specs, perso_field: v } })} />
+        <CustomFields value={p.custom_fields} onChange={(custom_fields) => set({ custom_fields })} isKit={p.sale_type === "kit"} /></Card>
       <Card title="Variações" desc="Cor, modelo, tamanho, miolo… O cliente escolhe uma opção de cada grupo. Cada opção pode ter preço, foto e estoque próprios.">
         <Variations value={p.variations} onChange={(variations) => set({ variations })} photos={p.photos} stockOn={p.stock_enabled} />
       </Card>
