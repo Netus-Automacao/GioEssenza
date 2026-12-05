@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
 import { Card, Field } from "./ui";
-import { num, round2, unitCost, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea } from "@/lib/orc";
+import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea } from "@/lib/orc";
 
 const SECTIONS = [["papelaria", "Orçamento"], ["encadernacao", "Encadernação"], ["insumos", "Insumos"], ["papeis", "Papéis por folha"], ["regras", "Custos e regras"]];
 const CATS = [["material", "Materiais"], ["embalagem", "Embalagens"], ["pronto", "Materiais prontos"]];
@@ -34,7 +34,8 @@ export default function Quotes({ setToast, storeName = "" }) {
 
   if (err) return <><h1 className="ad-h1">Orçamentos</h1><p className="ad-alert">{err}</p></>;
   if (!db) return <><h1 className="ad-h1">Orçamentos</h1><p className="ad-muted">Carregando…</p></>;
-  const props = { db, setDb, reload: load, setToast, storeName };
+  const dbx = { ...db, insumos: applyLoss(db.insumos, db.cfg) }; // custo unitário com a perda
+  const props = { db: dbx, setDb, reload: load, setToast, storeName };
   return (
     <>
       <h1 className="ad-h1">Orçamentos</h1>
@@ -409,7 +410,7 @@ function Insumos({ db, setDb, setToast }) {
   async function save(f) {
     if (!f.name.trim()) return setToast("Dê um nome ao insumo.");
     if (!(num(f.pack_qty) > 0)) return setToast("A quantidade do pacote precisa ser maior que zero.");
-    const row = { name: f.name.trim(), category: f.category, pack_price: num(f.pack_price), pack_qty: num(f.pack_qty), unit: f.unit || "un", link: (f.link || "").trim(), notes: f.notes || "", updated_at: new Date().toISOString() };
+    const row = { name: f.name.trim(), category: f.category, pack_price: num(f.pack_price), pack_qty: num(f.pack_qty), unit: f.unit || "un", link: (f.link || "").trim(), notes: f.notes || "", loss: String(f.loss ?? "").trim() === "" ? null : num(f.loss), updated_at: new Date().toISOString() };
     const qq = f.id ? supabase.from("orc_insumos").update(row).eq("id", f.id) : supabase.from("orc_insumos").insert({ ...row, position: 500 });
     const { data, error } = await qq.select().single();
     if (error) return setToast("Erro ao salvar: " + error.message);
@@ -424,11 +425,11 @@ function Insumos({ db, setDb, setToast }) {
   }
   const t = norm(q);
   return (
-    <Card title="Insumos" desc="Preço do pacote ÷ quantidade = custo unitário. Mudou um preço? Todos os produtos e papéis que usam o insumo se recalculam."
+    <Card title="Insumos" desc={`Preço do pacote ÷ quantidade + perda = custo unitário. Materiais usam ${fmt(db.cfg.loss, 0)}% de perda, a não ser que o insumo tenha a sua (ajuste em Custos e regras). Mudou um preço? Tudo que usa o insumo se recalcula.`}
       aside={<button className="ad-btn" onClick={() => setEdit({ name: "", category: "material", pack_price: "", pack_qty: "", unit: "un", link: "", notes: "" })}>+ Novo insumo</button>}>
       {old > 0 && <p className="ad-alert">{old} insumo(s) sem atualização de preço há mais de 1 ano (marcados com ⚠).</p>}
       <input className="ad-input" placeholder="Buscar insumo" value={q} onChange={(e) => setQ(e.target.value)} />
-      {edit && <InsumoForm f={edit} onSave={save} onCancel={() => setEdit(null)} onDel={edit.id ? () => del(edit) : null} />}
+      {edit && <InsumoForm f={edit} defLoss={edit.category === "material" ? num(db.cfg.loss) : 0} onSave={save} onCancel={() => setEdit(null)} onDel={edit.id ? () => del(edit) : null} />}
       {CATS.map(([cat, lab]) => {
         const list = insumos.filter((i) => i.category === cat && (!t || norm(i.name).includes(t)));
         if (!list.length) return null;
@@ -436,12 +437,12 @@ function Insumos({ db, setDb, setToast }) {
           <div key={cat} className="q-icat">
             <h3 className="q-h3">{lab} <small>({list.length})</small></h3>
             <div className="q-table ins">
-              <div className="q-tr q-th"><span>Insumo</span><span>Pacote</span><span>Custo unitário</span><span>Atualizado</span></div>
+              <div className="q-tr q-th"><span>Insumo</span><span>Pacote</span><span>Custo unitário (com perda)</span><span>Atualizado</span></div>
               {list.map((i) => (
                 <button key={i.id} className="q-tr" onClick={() => setEdit({ ...i })}>
                   <span><strong>{i.name}</strong>{i.notes && <em className="q-note"> · {i.notes}</em>}</span>
                   <span data-l="Pacote">{brl(i.pack_price)} / {fmt(i.pack_qty, 3)} {i.unit}</span>
-                  <span data-l="Unitário"><strong>{unitCost(i) < 0.1 ? `R$ ${fmt(unitCost(i), 4)}` : brl(unitCost(i))}</strong></span>
+                  <span data-l="Unitário"><strong>{unitCost(i) < 0.1 ? `R$ ${fmt(unitCost(i), 4)}` : brl(unitCost(i))}</strong>{lossOf(i) > 0 && <em className="q-note"> +{fmt(lossOf(i), 0)}% perda</em>}</span>
                   <span data-l="Atualizado">{days(i.updated_at) > 365 ? "⚠ " : ""}{new Date(i.updated_at).toLocaleDateString("pt-BR")}</span>
                 </button>
               ))}
@@ -452,10 +453,12 @@ function Insumos({ db, setDb, setToast }) {
     </Card>
   );
 }
-function InsumoForm({ f: init, onSave, onCancel, onDel }) {
-  const [f, setF] = useState({ ...init, pack_price: String(init.pack_price).replace(".", ","), pack_qty: String(init.pack_qty).replace(".", ",") });
+function InsumoForm({ f: init, defLoss, onSave, onCancel, onDel }) {
+  const [f, setF] = useState({ ...init, pack_price: String(init.pack_price).replace(".", ","), pack_qty: String(init.pack_qty).replace(".", ","), loss: init.loss === null || init.loss === undefined ? "" : String(init.loss).replace(".", ",") });
   const set = (o) => setF((x) => ({ ...x, ...o }));
-  const u = num(f.pack_qty) > 0 ? num(f.pack_price) / num(f.pack_qty) : 0;
+  const base = num(f.pack_qty) > 0 ? num(f.pack_price) / num(f.pack_qty) : 0;
+  const lp = String(f.loss).trim() === "" ? (f.category === "material" ? defLoss : 0) : num(f.loss);
+  const u = base * (1 + lp / 100);
   return (
     <div className="q-form">
       <Field label="Nome"><input value={f.name} onChange={(e) => set({ name: e.target.value })} autoFocus /></Field>
@@ -465,7 +468,8 @@ function InsumoForm({ f: init, onSave, onCancel, onDel }) {
         <Field label="Preço do pacote (R$)"><input inputMode="decimal" value={f.pack_price} onChange={(e) => set({ pack_price: e.target.value })} /></Field>
         <Field label="Quantidade no pacote"><input inputMode="decimal" value={f.pack_qty} onChange={(e) => set({ pack_qty: e.target.value })} /></Field>
       </div>
-      <p className="q-unit">Custo unitário: <strong>{u < 0.1 ? `R$ ${fmt(u, 4)}` : brl(u)}</strong> por {f.unit || "un"}</p>
+      <Field label="Perda (%)" hint={f.category === "material" ? `Vazio = padrão dos materiais (${fmt(defLoss, 0)}%). Folhas que estragam, sobras de corte…` : "Vazio = sem perda"}><input inputMode="decimal" value={f.loss} onChange={(e) => set({ loss: e.target.value })} placeholder={f.category === "material" ? String(defLoss) : "0"} /></Field>
+      <p className="q-unit">Custo unitário: {brl4(base)}{lp > 0 ? <> + {fmt(lp, 0)}% de perda = <strong>{brl4(u)}</strong></> : null} por {f.unit || "un"}</p>
       <Field label="Link de compra (Shopee, Mercado Livre…)"><input value={f.link} onChange={(e) => set({ link: e.target.value })} placeholder="https://" /></Field>
       <Field label="Observação"><input value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
       {f.link && <p><a className="ad-link" href={f.link} target="_blank" rel="noopener noreferrer">Abrir o link de compra ↗</a></p>}
@@ -477,6 +481,8 @@ function InsumoForm({ f: init, onSave, onCancel, onDel }) {
     </div>
   );
 }
+
+const brl4 = (v) => (v < 0.1 ? `R$ ${fmt(v, 4)}` : brl(v));
 
 /* ---------- papéis vendidos por folha ---------- */
 function Papeis({ db, setDb, setToast }) {
@@ -544,7 +550,7 @@ function Regras({ db, setDb, setToast }) {
   const r = rates(c);
   const a = usableArea(c.sheet);
   async function save() {
-    const data = { ...c, salary: num(c.salary), hours: num(c.hours), margin: num(c.margin), commission: num(c.commission), prepMinutes: num(c.prepMinutes),
+    const data = { ...c, salary: num(c.salary), hours: num(c.hours), margin: num(c.margin), commission: num(c.commission), prepMinutes: num(c.prepMinutes), loss: num(c.loss),
       fixed: (c.fixed || []).filter(([n]) => String(n).trim()).map(([n, v]) => [String(n).trim(), num(v)]),
       sheet: Object.fromEntries(Object.entries(c.sheet).map(([k, v]) => [k, num(v)])) };
     const { error } = await supabase.from("orc_config").upsert({ id: 1, data, updated_at: new Date().toISOString() });
@@ -577,6 +583,7 @@ function Regras({ db, setDb, setToast }) {
           <Field label="Margem de lucro desejada (% do preço)" hint="Usada no preço sugerido"><input inputMode="decimal" value={c.margin} onChange={(e) => set({ margin: e.target.value })} /></Field>
           <Field label="Comissão / taxa (% do preço)" hint="Marketplace ou maquininha; 0 se não houver"><input inputMode="decimal" value={c.commission} onChange={(e) => set({ commission: e.target.value })} /></Field>
           <Field label="Preparo por orçamento de papelaria (min)" hint="Arte, montagem do arquivo no Silhouette…"><input inputMode="decimal" value={c.prepMinutes} onChange={(e) => set({ prepMinutes: e.target.value })} /></Field>
+          <Field label="Perda padrão dos materiais (%)" hint="Folhas que estragam, sobras de corte. Cada insumo pode ter a sua perda (aba Insumos)."><input inputMode="decimal" value={c.loss} onChange={(e) => set({ loss: e.target.value })} /></Field>
         </div>
       </Card>
       <Card title="Área de corte (Silhouette)" desc="Medidas em milímetros. A área verde é a área segura: as peças nunca passam dela.">
