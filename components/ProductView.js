@@ -9,6 +9,7 @@ import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, ma
 import { addToCart } from "@/lib/cart";
 import { logView } from "@/lib/track";
 import CartButton from "./CartButton";
+import { artWhat, artTitle } from "@/lib/artFolders";
 import TopoBuilder from "./TopoBuilder";
 import { withTopo, topoPrice, minTopoPrice } from "@/lib/topo";
 
@@ -299,7 +300,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             art ? (
               <div className="choice-row done">
                 <img src={art.thumb} alt="" />
-                <div><strong>{art.label}</strong><small>Arte da capa · {art.gallery}</small></div>
+                <div><strong>{art.label}</strong><small>{artTitle(artWhat(p.specs))} · {art.gallery}</small></div>
                 <span className="choice-acts">
                   <button type="button" className="link-btn" onClick={() => setArtOpen(true)}>Trocar</button>
                   <button type="button" className="link-btn" onClick={() => { setArt(null); setAdded(false); }}>Remover</button>
@@ -308,7 +309,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             ) : (
               <button type="button" className="choice-row" onClick={() => setArtOpen(true)}>
                 <span className="choice-ico" aria-hidden="true">🎨</span>
-                <strong>Escolher a arte da capa</strong>
+                <strong>Escolher {artWhat(p.specs)}</strong>
                 <span className="tag">opcional</span><span className="choice-go" aria-hidden="true">›</span>
               </button>
             )
