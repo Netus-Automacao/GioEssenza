@@ -67,3 +67,6 @@ do $$ declare t text; begin
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end $$;
+
+-- Perda (%) por insumo: vazio = padrão dos materiais (orc_config.data.loss)
+alter table public.orc_insumos add column if not exists loss numeric(5,2);
