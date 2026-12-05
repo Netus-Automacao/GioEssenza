@@ -21,7 +21,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const options = isTopo ? [] : p.options || [];
   const fields = isTopo ? [] : p.custom_fields || [];
   const [topoCfg, setTopoCfg] = useState(null);
-  const [tv, setTv] = useState({ photo: "", desc: "", size: null, other: "", shape: "Redondo", level: null, lami: false });
+  const [tv, setTv] = useState({ photo: "", desc: "", size: null, other: "", shape: "Redondo", level: null, metal: "" });
   useEffect(() => {
     if (!isTopo) return;
     supabase.from("topo_config").select("data").eq("id", 1).maybeSingle().then(({ data }) => setTopoCfg(withTopo(data?.data)));
@@ -101,10 +101,12 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const lines = [
       `Modelo: ${t.levels[tv.level].name}`,
       `Bolo: ${z ? `${z.label}${z.hint ? ` (${z.hint})` : ""}` : `outro tamanho — ${tv.other.trim()} (valor a confirmar)`} · ${tv.shape}`,
-      `Papel: ${tv.lami ? t.lamiName : t.paper}`,
+      ...(tv.metal ? [`Metalizado: ${tv.metal} (lamicote)`] : []),
       `Pedido: ${tv.desc.trim().replace(/\s*\n+\s*/g, " / ")}`,
-      `Referência: ${tv.photo}`,
     ];
+    // link curto do próprio site: no WhatsApp ele vira a prévia com a foto (o WhatsApp não aceita anexo por link)
+    const path = tv.photo.split("/referencias/")[1];
+    lines.unshift(`Foto de referência: ${path ? `${window.location.origin}/ref/${path}` : tv.photo}`);
     const key = JSON.stringify([p.id, lines]);
     addToCart({ key, id: p.id, name: p.name, photo: tv.photo || p.photos?.[0] || null, qty, max, price, lines, sale_type: "unit", kit_qty: null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: "" });
     setAdded(true); setErr("");

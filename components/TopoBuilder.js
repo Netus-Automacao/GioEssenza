@@ -86,15 +86,20 @@ export default function TopoBuilder({ t, v, set }) {
         <small className="hint">Na dúvida, escolha o mais parecido com a foto. A gente confere antes de confirmar.</small>
       </fieldset>
 
-      <fieldset className="pick">
-        <legend>Papel</legend>
-        <div className="pills">
-          <button type="button" className={!v.lami ? "on" : ""} onClick={() => set({ lami: false })}>{t.paper}<small>padrão</small></button>
-          <button type="button" className={v.lami ? "on" : ""} onClick={() => set({ lami: true })}>
-            {t.lamiName}<small>{s ? `+ ${brl(Number(s.lami) || 0)}` : "acabamento metalizado"}</small>
-          </button>
-        </div>
-      </fieldset>
+      {t.metals.length > 0 && (
+        <fieldset className="pick">
+          <legend>A referência tem detalhe metalizado?</legend>
+          <div className="pills">
+            <button type="button" className={!v.metal ? "on" : ""} onClick={() => set({ metal: "" })}>Não tem</button>
+            {t.metals.map((m) => (
+              <button key={m} type="button" className={v.metal === m ? "on" : ""} onClick={() => set({ metal: m })}>
+                {m}<small>{s ? `lamicote · + ${brl(Number(s.lami) || 0)}` : "lamicote"}</small>
+              </button>
+            ))}
+          </div>
+          <small className="hint">Todo topo é feito em {String(t.paper || "").toLowerCase()}. Escolha uma cor só se a foto tiver partes {t.metals.length > 1 ? "metalizadas" : `em ${t.metals[0].toLowerCase()}`}.</small>
+        </fieldset>
+      )}
 
       {t.note && <p className="topo-note">{t.note}</p>}
     </div>
