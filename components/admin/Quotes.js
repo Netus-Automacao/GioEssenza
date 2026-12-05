@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
+import { withTopo } from "@/lib/topo";
 import { Card, Field } from "./ui";
 import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea } from "@/lib/orc";
 
@@ -20,7 +21,7 @@ const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 
 export default function Quotes({ setToast, storeName = "", area = "encadernacao" }) {
   const A = AREAS[area] || AREAS.encadernacao;
-  const SECTIONS = [["papelaria", "Orçamento"], ["receitas", A.label], ["insumos", "Insumos"], ["papeis", "Papéis por folha"], ["regras", "Custos e regras"]];
+  const SECTIONS = [["papelaria", "Orçamento"], ["receitas", A.label], ["topo", "Topo de bolo"], ["insumos", "Insumos"], ["papeis", "Papéis por folha"], ["regras", "Custos e regras"]];
   const [sec, setSec] = useState("papelaria");
   const [db, setDb] = useState(null); // { cfg, insumos, papers, recipes }
   const [err, setErr] = useState("");
@@ -47,10 +48,10 @@ export default function Quotes({ setToast, storeName = "", area = "encadernacao"
       <h1 className="ad-h1">Orçamentos</h1>
       <div className="q-tabs" role="tablist">
         {SECTIONS.map(([k, l]) => <button key={k} role="tab" aria-selected={sec === k} className={sec === k ? "on" : ""} onClick={() => setSec(k)}>{l}</button>)}
-        <button className="q-soon" disabled title="Em breve">Topo de bolo · em breve</button>
       </div>
       {sec === "papelaria" && <Papelaria {...props} />}
       {sec === "receitas" && <Encadernacao {...props} />}
+      {sec === "topo" && <TopoEditor setToast={setToast} />}
       {sec === "insumos" && <Insumos {...props} />}
       {sec === "papeis" && <Papeis {...props} />}
       {sec === "regras" && <Regras {...props} />}
@@ -612,6 +613,69 @@ function Regras({ db, setDb, setToast }) {
         </div>
       </Card>
       <div className="ad-row"><button className="ad-btn" onClick={save}>Salvar custos e regras</button></div>
+    </>
+  );
+}
+
+/* ---------- topo de bolo: tabela de preços mostrada ao cliente (tabela pública topo_config) ---------- */
+function TopoEditor({ setToast }) {
+  const [t, setT] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { supabase.from("topo_config").select("data").eq("id", 1).maybeSingle().then(({ data }) => setT(withTopo(data?.data))); }, []);
+  if (!t) return <p className="ad-muted">Carregando…</p>;
+  const set = (o) => setT((x) => ({ ...x, ...o }));
+  const setSize = (i, o) => set({ sizes: t.sizes.map((z, j) => (j === i ? { ...z, ...o } : z)) });
+  const cols = `7rem 9.5rem repeat(${t.levels.length}, 4.6rem) 4.6rem 2rem`;
+  const setLevel = (i, o) => set({ levels: t.levels.map((l, j) => (j === i ? { ...l, ...o } : l)) });
+  async function save() {
+    const data = { ...t,
+      levels: t.levels.filter((l) => String(l.name).trim()).map((l) => ({ name: String(l.name).trim(), desc: String(l.desc || "").trim() })),
+      sizes: t.sizes.filter((z) => String(z.label).trim()).map((z) => ({ label: String(z.label).trim(), hint: String(z.hint || "").trim(), prices: t.levels.map((_, i) => num(z.prices?.[i])), lami: num(z.lami) })),
+      shapes: String(Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes).split(/\n|,/).map((x) => x.trim()).filter(Boolean) };
+    setBusy(true);
+    const { error } = await supabase.from("topo_config").upsert({ id: 1, data, updated_at: new Date().toISOString() });
+    setBusy(false);
+    if (error) return setToast("Erro ao salvar: " + error.message);
+    setT(withTopo(data)); setToast("Tabela do topo de bolo salva");
+  }
+  return (
+    <>
+      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = modelo escolhido no tamanho do bolo, mais o acréscimo do lamicote se ele escolher. “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
+        <div className="q-topo">
+          <div className="q-topo-row q-th" style={{ gridTemplateColumns: cols }}><span>Tamanho</span><span>Equivale a</span>{t.levels.map((l, i) => <span key={i}>{l.name}</span>)}<span>+ Lamicote</span><span /></div>
+          {t.sizes.map((z, i) => (
+            <div key={i} className="q-topo-row" style={{ gridTemplateColumns: cols }}>
+              <input value={z.label} onChange={(e) => setSize(i, { label: e.target.value })} aria-label="Tamanho" />
+              <input value={z.hint} onChange={(e) => setSize(i, { hint: e.target.value })} aria-label="Equivale a" />
+              {t.levels.map((l, k) => <input key={k} inputMode="decimal" value={String(z.prices?.[k] ?? "").replace(".", ",")} aria-label={l.name}
+                onChange={(e) => { const pr = [...(z.prices || [])]; pr[k] = e.target.value; setSize(i, { prices: pr }); }} />)}
+              <input inputMode="decimal" value={String(z.lami ?? "").replace(".", ",")} onChange={(e) => setSize(i, { lami: e.target.value })} aria-label="Acréscimo do lamicote" />
+              <button className="ad-btn ghost sm danger" onClick={() => set({ sizes: t.sizes.filter((_, j) => j !== i) })} aria-label="Remover tamanho">✕</button>
+            </div>
+          ))}
+        </div>
+        <button className="ad-link" onClick={() => set({ sizes: [...t.sizes, { label: "", hint: "", prices: t.levels.map(() => ""), lami: "" }] })}>+ Adicionar tamanho</button>
+      </Card>
+      <Card title="Modelos de topo" desc="Nome e explicação curta que aparecem para o cliente escolher.">
+        {t.levels.map((l, i) => (
+          <div key={i} className="q-item q-lv">
+            <input value={l.name} onChange={(e) => setLevel(i, { name: e.target.value })} aria-label="Nome do modelo" />
+            <input value={l.desc} onChange={(e) => setLevel(i, { desc: e.target.value })} aria-label="Explicação" />
+            <button className="ad-btn ghost sm danger" onClick={() => set({ levels: t.levels.filter((_, j) => j !== i), sizes: t.sizes.map((z) => ({ ...z, prices: (z.prices || []).filter((_, j) => j !== i) })) })} aria-label="Remover modelo">✕</button>
+          </div>
+        ))}
+        <button className="ad-link" onClick={() => set({ levels: [...t.levels, { name: "", desc: "" }] })}>+ Adicionar modelo</button>
+      </Card>
+      <Card title="Papel, formatos e aviso">
+        <div className="ad-grid2">
+          <Field label="Papel padrão"><input value={t.paper} onChange={(e) => set({ paper: e.target.value })} /></Field>
+          <Field label="Papel especial (com acréscimo)"><input value={t.lamiName} onChange={(e) => set({ lamiName: e.target.value })} /></Field>
+        </div>
+        <Field label="Formatos do bolo (um por linha)"><textarea rows={3} value={Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes} onChange={(e) => set({ shapes: e.target.value.split("\n") })} /></Field>
+        <Field label="Aviso para o cliente"><textarea rows={3} value={t.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+        <div className="ad-row"><button className="ad-btn" onClick={save} disabled={busy}>{busy ? "Salvando…" : "Salvar tabela do topo de bolo"}</button></div>
+        <p className="ad-muted q-small">Para o cliente usar: em Produtos, abra o produto de topo de bolo e ligue “Topo de bolo (orçamento pela tabela)”.</p>
+      </Card>
     </>
   );
 }

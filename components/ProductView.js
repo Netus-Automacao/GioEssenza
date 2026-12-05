@@ -9,13 +9,22 @@ import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, ma
 import { addToCart } from "@/lib/cart";
 import { logView } from "@/lib/track";
 import CartButton from "./CartButton";
+import TopoBuilder from "./TopoBuilder";
+import { withTopo, topoPrice, minTopoPrice } from "@/lib/topo";
 
 const suggestions = (f) => String(f.suggestions || "").split("\n").map((x) => x.trim()).filter(Boolean);
 
 export default function ProductView({ settings: s, product: p, categoryName, preview = false }) {
-  const groups = p.variations || [];
-  const options = p.options || [];
-  const fields = p.custom_fields || [];
+  const isTopo = !!p.specs?.topo; // orçamento de topo de bolo (foto, descrição, tamanho, modelo, papel)
+  const groups = isTopo ? [] : p.variations || [];
+  const options = isTopo ? [] : p.options || [];
+  const fields = isTopo ? [] : p.custom_fields || [];
+  const [topoCfg, setTopoCfg] = useState(null);
+  const [tv, setTv] = useState({ photo: "", desc: "", size: null, other: "", shape: "Redondo", level: null, lami: false });
+  useEffect(() => {
+    if (!isTopo) return;
+    supabase.from("topo_config").select("data").eq("id", 1).maybeSingle().then(({ data }) => setTopoCfg(withTopo(data?.data)));
+  }, [isTopo]);
   const kits = p.sale_type === "kit" ? kitOptions(p) : [];
   const [kitIdx, setKitIdx] = useState(kits.length === 1 ? 0 : null);
   const kit = kits[kitIdx];
@@ -31,8 +40,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [mode, setMode] = useState({});       // campo -> "single" | "each"
   const [cf, setCf] = useState({});           // "campo-unidade" -> texto
   const [perso, setPerso] = useState("");
-  const persoOn = !!p.specs?.perso_field; // campo livre de nome/frase: só quando ligado no cadastro do produto
-  const artFolder = p.specs?.art_folder || "";
+  const persoOn = !isTopo && !!p.specs?.perso_field; // campo livre de nome/frase: só quando ligado no cadastro do produto
+  const artFolder = isTopo ? "" : p.specs?.art_folder || "";
   const [art, setArt] = useState(null);       // arte escolhida (opcional)
   const [artOpen, setArtOpen] = useState(false);
   const [mioloOpen, setMioloOpen] = useState(false);
@@ -43,7 +52,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [err, setErr] = useState("");
   const [added, setAdded] = useState(false);
   useEffect(() => { if (!preview) logView(p.id); }, [p.id]);
-  const mioloCat = p.specs?.miolo_cat || "";
+  const mioloCat = isTopo ? "" : p.specs?.miolo_cat || "";
   const [miolos, setMiolos] = useState([]);
   const [miolo, setMiolo] = useState(null);
   useEffect(() => {
@@ -58,7 +67,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       error ? q("id,product,subtype,name,description,pages").then(({ data }) => setMiolos(data || [])) : setMiolos(data || []));
   }, [mioloCat]);
 
-  const price = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
+  const basePrice = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
+  const topoVal = isTopo && topoCfg ? topoPrice(topoCfg, tv) : null;
+  const price = isTopo ? topoVal ?? 0 : basePrice;
+  const setTopo = (o) => { setTv((x) => ({ ...x, ...o })); setErr(""); setAdded(false); };
   const max = maxQty(p, sel);
   const available = productAvailable(p) && (max == null || max > 0);
   const specs = specSections(p.specs);
@@ -76,7 +88,29 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     setOpt({ ...opt, [gi]: next }); setErr(""); setAdded(false);
   }
 
+  function addTopo() {
+    const t = topoCfg;
+    if (!t) return;
+    if (!tv.photo) return setErr("Envie a foto de referência do topo.");
+    if (!tv.desc.trim()) return setErr("Conte como você quer o topo (tema, nome, idade, o que mudar).");
+    if (tv.size === null) return setErr("Escolha o tamanho do bolo.");
+    if (tv.size === "outro" && !tv.other.trim()) return setErr("Descreva o tamanho do bolo.");
+    if (tv.level === null) return setErr("Escolha o modelo do topo.");
+    const z = tv.size === "outro" ? null : t.sizes[tv.size];
+    const lines = [
+      `Modelo: ${t.levels[tv.level].name}`,
+      `Bolo: ${z ? `${z.label}${z.hint ? ` (${z.hint})` : ""}` : `outro tamanho — ${tv.other.trim()} (valor a confirmar)`} · ${tv.shape}`,
+      `Papel: ${tv.lami ? t.lamiName : t.paper}`,
+      `Pedido: ${tv.desc.trim().replace(/\s*\n+\s*/g, " / ")}`,
+      `Referência: ${tv.photo}`,
+    ];
+    const key = JSON.stringify([p.id, lines]);
+    addToCart({ key, id: p.id, name: p.name, photo: tv.photo || p.photos?.[0] || null, qty, max, price, lines, sale_type: "unit", kit_qty: null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: "" });
+    setAdded(true); setErr("");
+  }
+
   function add() {
+    if (isTopo) return addTopo();
     if (kits.length && !kit) return setErr("Escolha a quantidade do kit.");
     for (let gi = 0; gi < groups.length; gi++) if (sel[gi] === undefined) return setErr(`Escolha uma opção em “${groups[gi].name}”.`);
     for (let gi = 0; gi < options.length; gi++) {
@@ -160,7 +194,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           <h1>{p.name}</h1>
           {badge && <p className="sale-badge">{badge}</p>}
           <div className="price big">
-            <strong>{brl(price)}</strong>
+            {isTopo && topoVal == null && <small className="from">a partir de </small>}
+            <strong>{brl(isTopo && topoVal == null ? (topoCfg ? minTopoPrice(topoCfg) : Number(p.price) || 0) : price)}</strong>
             {hasPromo(p) && <><s>{brl(p.price)}</s><span className="badge promo">Promoção</span></>}
           </div>
           {!available && <p className="unavail">Produto indisponível no momento.</p>}
@@ -290,6 +325,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             </fieldset>
           )}
 
+          {isTopo && (topoCfg ? <TopoBuilder t={topoCfg} v={tv} set={setTopo} /> : <p className="hint">Carregando…</p>)}
+
           {err && <p className="err" role="alert">{err}</p>}
           {available && (
             <div className="buy">
@@ -298,7 +335,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 <span>{qty}</span>
                 <button onClick={() => setQty(max == null ? qty + 1 : Math.min(max, qty + 1))} aria-label="Aumentar">+</button>
               </div>
-              <button className="btn grow" onClick={add} disabled={preview}>Adicionar ao carrinho · {brl(price * qty)}</button>
+              <button className="btn grow" onClick={add} disabled={preview}>{isTopo && topoVal == null ? "Adicionar ao carrinho" : `Adicionar ao carrinho · ${brl(price * qty)}`}</button>
             </div>
           )}
           {added && (

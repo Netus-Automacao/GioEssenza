@@ -1195,3 +1195,31 @@ button.q-tr{cursor:pointer}button.q-tr:hover{border-color:var(--ad-brand)}
 .q-print .q-shape button{flex:1 1 auto}
 @media(max-width:700px){.q-print{padding:.6rem}.q-print-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.q-item,.q-item.fixed{grid-template-columns:minmax(0,1fr) auto}.q-item>select,.q-item.fixed>input:first-child{grid-column:1/-1}.q-item-cost{grid-column:1/-1;order:5}}
+
+/* ===== Topo de bolo (página do produto) ===== */
+.price.big .from{font-size:.9rem;font-weight:400;opacity:.75;margin-right:.3rem}
+.prod-info .topo .pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.prod-info .topo .pills button{flex-direction:column;align-items:flex-start;justify-content:center;padding:.7rem .85rem;gap:.15rem}
+.prod-info .topo .pills button small{white-space:normal;font-size:.8rem}
+.prod-info .topo .topo-levels{grid-template-columns:minmax(0,1fr)}
+.prod-info .topo .topo-levels button{padding:.85rem 1rem}
+.topo-lv{display:flex;justify-content:space-between;width:100%;gap:1rem;font-weight:600}
+.topo-lv b{font-weight:600;color:var(--primary)}
+.topo-drop{display:flex;flex-direction:column;align-items:center;gap:.3rem;text-align:center;padding:1.4rem 1rem;border:1.5px dashed var(--line);border-radius:14px;cursor:pointer;background:color-mix(in srgb,var(--primary) 4%,var(--bg))}
+.topo-drop:hover{border-color:var(--primary)}
+.topo-drop.busy{opacity:.6;cursor:progress}
+.topo-drop small{opacity:.7}
+.topo-ico{font-size:1.6rem}
+.topo-ref{display:flex;gap:1rem;align-items:center}
+.topo-ref img{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.topo-ref div{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem}
+.topo-ref .link{background:none;border:0;padding:0;color:#9B3B2A;cursor:pointer;font-size:.85rem;text-decoration:underline}
+.topo .btn.sm{padding:.45rem .9rem;font-size:.85rem;cursor:pointer}
+.topo-note{margin:1.6rem 0 0;padding:.85rem 1rem;border-radius:12px;background:color-mix(in srgb,var(--accent,var(--primary)) 14%,var(--bg));font-size:.88rem;line-height:1.5}
+.q-topo{display:flex;flex-direction:column;gap:.4rem;overflow-x:auto}
+.q-topo-row{display:grid;gap:.35rem;align-items:center;min-width:max-content}
+.q-topo-row.q-th span{font-size:.78rem;font-weight:600;opacity:.75}
+.q-topo-row input{min-width:0;font:inherit;padding:.45rem .5rem;border:1px solid var(--ad-line);border-radius:8px;background:#fff}
+.cart-info small{overflow-wrap:anywhere}
+.q-item.q-lv{grid-template-columns:11rem minmax(0,1fr) auto;margin-bottom:.45rem}
+@media(max-width:700px){.q-item.q-lv{grid-template-columns:minmax(0,1fr) auto}.q-item.q-lv>input:nth-child(2){grid-column:1/-1;order:3}}
