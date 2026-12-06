@@ -1234,3 +1234,9 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .ad-newver{position:sticky;top:0;z-index:60;grid-column:1/-1;display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.7rem 1rem;background:#FFF6E0;border-bottom:1.5px solid #D9A441;color:#5A4210;font-size:.9rem}
 .prod-info .topo .pills.topo-sizes{grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
 .prod-info .topo .topo-sizes button{align-items:center;justify-content:center;text-align:center;padding:.55rem .3rem;font-size:.88rem;line-height:1.2;min-height:2.9rem}
+/* setas da galeria: ícone centralizado na bolinha; toque nas laterais da foto também passa */
+.gal-nav{display:flex;align-items:center;justify-content:center;padding:0;line-height:0;z-index:2}
+.gal-nav svg{display:block}
+.gal-tap{position:absolute;top:0;bottom:0;width:38%;border:0;padding:0;margin:0;background:transparent;cursor:pointer;z-index:1;-webkit-tap-highlight-color:transparent}
+.gal-tap.prev{left:0}.gal-tap.next{right:0}
+.gal-count{z-index:2;pointer-events:none}

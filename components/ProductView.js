@@ -199,8 +199,13 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
               : media[idx] ? <img src={media[idx].u} alt={`${p.name} — foto ${idx + 1}`} /> : <span className="ph big">{p.name?.charAt(0)}</span>}
             {n > 1 && (
               <>
-                <button className="gal-nav prev" onClick={() => go(-1)} aria-label="Foto anterior">‹</button>
-                <button className="gal-nav next" onClick={() => go(1)} aria-label="Próxima foto">›</button>
+                {media[idx]?.t !== "vid" && <>
+                  {/* toque em qualquer lado da foto também passa (a seta é só indicação visual) */}
+                  <button className="gal-tap prev" onClick={() => go(-1)} tabIndex={-1} aria-hidden="true" />
+                  <button className="gal-tap next" onClick={() => go(1)} tabIndex={-1} aria-hidden="true" />
+                </>}
+                <button className="gal-nav prev" onClick={() => go(-1)} aria-label="Foto anterior"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+                <button className="gal-nav next" onClick={() => go(1)} aria-label="Próxima foto"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
                 <span className="gal-count">{idx + 1} / {n}</span>
               </>
             )}

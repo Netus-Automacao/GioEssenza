@@ -115,8 +115,8 @@ export default function ArtGallery({ galleryId, initial, total, pageSize, mark =
           <img src={z.it.mockup || z.it.thumb} alt={label(z.it, z.i)} onClick={(e) => e.stopPropagation()} />
           <p>{label(z.it, z.i)} — toque fora para fechar</p>
           <button type="button" className="art-save big" onClick={(e) => { e.stopPropagation(); saveImage(z.it.mockup || z.it.thumb, z.i + 1, setSaving, mark, z.it.name); }}>⬇ Salvar imagem</button>
-          {zoom > 0 && <button className="gal-nav prev" onClick={(e) => { e.stopPropagation(); setZoom(zoom - 1); }} aria-label="Anterior">‹</button>}
-          {zoom < shown.length - 1 && <button className="gal-nav next" onClick={(e) => { e.stopPropagation(); setZoom(zoom + 1); }} aria-label="Próximo">›</button>}
+          {zoom > 0 && <button className="gal-nav prev" onClick={(e) => { e.stopPropagation(); setZoom(zoom - 1); }} aria-label="Anterior"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
+          {zoom < shown.length - 1 && <button className="gal-nav next" onClick={(e) => { e.stopPropagation(); setZoom(zoom + 1); }} aria-label="Próximo"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
         </div>
       )}
     </>
