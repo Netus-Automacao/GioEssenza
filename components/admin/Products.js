@@ -450,6 +450,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
       </Card>
       <Card title="Especificações técnicas"><Specs value={p.specs} onChange={(specs) => set({ specs })} /></Card>
       <Card title="Personalização">
+        <CustomSizeAdmin value={p.specs.custom_size || {}} onChange={(v) => set({ specs: { ...p.specs, custom_size: v } })} />
         <Toggle label="Topo de bolo (orçamento pela tabela)" hint="Ligado, a página do produto pede a foto de referência, a descrição, o formato, o tamanho, os andares, o aplique lateral e o papel especial, e mostra o valor pela tabela de Orçamentos → Topo de bolo. As variações e opções deste produto deixam de aparecer." checked={!!p.specs.topo} onChange={(v) => set({ specs: { ...p.specs, topo: v } })} />
         <Toggle label="Campo “Descreva a personalização”" hint="Ligado, aparece na página do produto um campo livre (opcional) para o cliente descrever a personalização. Desligado, o cliente só escolhe as opções e adiciona ao carrinho." checked={!!p.specs.perso_field} onChange={(v) => set({ specs: { ...p.specs, perso_field: v } })} />
         <CustomFields value={p.custom_fields} onChange={(custom_fields) => set({ custom_fields })} isKit={p.sale_type === "kit"} /></Card>
@@ -603,6 +604,29 @@ export default function Products({ cats, prods, setProds, setToast, settings, st
           </>
         )}
       </Card>
+    </>
+  );
+}
+
+/* "Tamanho personalizado": botão extra nas opções do produto; o cliente informa medidas e quantidade
+   e o valor sai das folhas necessárias (área do Silhouette) × preço da folha do papel escolhido aqui. */
+function CustomSizeAdmin({ value: v, onChange }) {
+  const [papers, setPapers] = useState(null);
+  useEffect(() => { if (v.on && papers === null) supabase.from("orc_papers").select("id, name, price_sheet").eq("active", true).order("position").then(({ data }) => setPapers(data || [])); }, [v.on]);
+  return (
+    <>
+      <Toggle label="Tamanho personalizado (orçamento pela folha)" hint="Ligado, aparece o botão “Tamanho personalizado” junto das opções. O cliente informa largura, altura (ou diâmetro) e quantidade, e o valor é calculado pelas folhas que cabem na área do Silhouette × o preço da folha. O cliente vê só o valor; as folhas aparecem para você no pedido." checked={!!v.on} onChange={(on) => onChange({ ...v, on })} />
+      {v.on && (
+        <div className="ad-grid2">
+          <Field label="Papel (preço por folha)" hint="Cadastre em Orçamentos → Papéis por folha.">
+            <select value={v.paper || ""} onChange={(e) => onChange({ ...v, paper: e.target.value })}>
+              <option value="">{papers === null ? "Carregando…" : "Escolha o papel"}</option>
+              {(papers || []).map((x) => <option key={x.id} value={x.id}>{x.name} — R$ {Number(x.price_sheet).toFixed(2).replace(".", ",")} a folha</option>)}
+            </select>
+          </Field>
+          <Toggle label="Permitir formato redondo" checked={v.round !== false} onChange={(round) => onChange({ ...v, round })} />
+        </div>
+      )}
     </>
   );
 }
