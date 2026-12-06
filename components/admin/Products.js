@@ -608,6 +608,24 @@ export default function Products({ cats, prods, setProds, setToast, settings, st
   );
 }
 
+/* Faixas de preço por folha: "a partir de N folhas → R$ por folha" (vale para todas as folhas do pedido).
+   Sem faixas, usa o preço da folha do papel. */
+function TiersAdmin({ tiers, onChange }) {
+  const up = (i, o) => onChange(tiers.map((t, j) => (j === i ? { ...t, ...o } : t)));
+  return (
+    <div className="ad-tiers">
+      <p className="ad-note">Preço por folha por faixa (opcional). Ex.: a partir de 1 folha R$ 14; de 2, R$ 11; de 3, R$ 10; de 6, R$ 9. O preço da faixa vale para todas as folhas.</p>
+      {tiers.map((t, i) => (
+        <div key={i} className="ad-grid2">
+          <Field label="A partir de (folhas)"><input inputMode="numeric" value={t.from ?? ""} onChange={(e) => up(i, { from: e.target.value })} /></Field>
+          <Field label="R$ por folha"><div style={{ display: "flex", gap: ".5rem" }}><input inputMode="decimal" value={t.price ?? ""} onChange={(e) => up(i, { price: e.target.value.replace(",", ".") })} /><button type="button" className="ad-btn ghost" onClick={() => onChange(tiers.filter((_, j) => j !== i))}>Remover</button></div></Field>
+        </div>
+      ))}
+      <button type="button" className="ad-btn ghost" onClick={() => onChange([...tiers, { from: "", price: "" }])}>+ Faixa</button>
+    </div>
+  );
+}
+
 /* "Tamanho personalizado": botão extra nas opções do produto; o cliente informa medidas e quantidade
    e o valor sai das folhas necessárias (área do Silhouette) × preço da folha do papel escolhido aqui. */
 function CustomSizeAdmin({ value: v, onChange }) {
@@ -625,8 +643,10 @@ function CustomSizeAdmin({ value: v, onChange }) {
             </select>
           </Field>
           <Toggle label="Permitir formato redondo" checked={v.round !== false} onChange={(round) => onChange({ ...v, round })} />
+          <Toggle label="Só tamanho personalizado" hint="Esconde as opções fixas. No catálogo aparece “a partir de” o preço de 1 folha." checked={!!v.only} onChange={(only) => onChange({ ...v, only })} />
         </div>
       )}
+      {v.on && <TiersAdmin tiers={v.tiers || []} onChange={(tiers) => onChange({ ...v, tiers })} />}
     </>
   );
 }

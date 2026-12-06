@@ -8,6 +8,11 @@ import { WaIcon, LinkIcon } from "./Icons";
 import CartButton from "./CartButton";
 
 export function Price({ p }) {
+  const cs = p.specs?.custom_size;
+  if (cs?.on && cs.only) { // só tamanho personalizado: menor preço = 1 folha na faixa
+    const t = (cs.tiers || []).filter((x) => Number(x.from) > 0 && Number(x.price) > 0).sort((a, b) => a.from - b.from);
+    return <div className="price"><strong><small>a partir de </small>{brl(t.length ? Number(t[0].price) : p.price)}</strong></div>;
+  }
   const kp = (p.specs?.kit?.options || []).map((o) => o.price).filter((v) => v !== "" && v != null).map(Number);
   if (p.sale_type === "kit" && kp.length) {
     const min = Math.min(...kp, ...(kp.length < (p.specs.kit.options || []).length ? [Number(p.price)] : []));
