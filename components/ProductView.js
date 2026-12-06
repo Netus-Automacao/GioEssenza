@@ -246,7 +246,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 const pr = v.price !== "" && v.price != null ? (g.price_mode === "add" ? `+${brl(v.price)}` : brl(v.price)) : "";
                 return (
                   <button key={vi} disabled={!ok} className={sel[gi] === vi ? "on" : ""} onClick={() => pickValue(gi, vi)}>
-                    <span className="v-label">{v.label}</span>{pr && <small>{pr}</small>}{!ok && <small>esgotado</small>}
+                    <span className="v-label">{(() => { const [h, ...r] = String(v.label).trim().split(/\n+/); return <><b className="v-head">{h}</b>{r.length > 0 && <span className="v-rest">{r.join("\n")}</span>}</>; })()}</span>{pr && <small>{pr}</small>}{!ok && <small>esgotado</small>}
                   </button>
                 );
               })}</div>
