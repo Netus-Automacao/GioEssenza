@@ -11,14 +11,16 @@ import { logView } from "@/lib/track";
 import CartButton from "./CartButton";
 import { artWhat, artTitle } from "@/lib/artFolders";
 import TopoBuilder from "./TopoBuilder";
-import CustomSize, { customQuote, useCustomCfg } from "./CustomSize";
+import CustomSize, { customQuote, useCustomCfg, minTierPrice } from "./CustomSize";
 import { withTopo, topoPrice, minTopoPrice } from "@/lib/topo";
 
 const suggestions = (f) => String(f.suggestions || "").split("\n").map((x) => x.trim()).filter(Boolean);
 
 export default function ProductView({ settings: s, product: p, categoryName, preview = false }) {
   const isTopo = !!p.specs?.topo; // orçamento de topo de bolo (foto, descrição, tamanho, modelo, papel)
-  const groups = isTopo ? [] : p.variations || [];
+  const csSpec = p.specs?.custom_size || {};
+  const csOnly = !isTopo && !!csSpec.on && !!csSpec.only; // só tamanho personalizado: as opções fixas ficam escondidas
+  const groups = isTopo || csOnly ? [] : p.variations || [];
   const options = isTopo ? [] : p.options || [];
   const fields = isTopo ? [] : p.custom_fields || [];
   const [topoCfg, setTopoCfg] = useState(null);
@@ -38,11 +40,12 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [touch, setTouch] = useState(null);
   const [sel, setSel] = useState({});
   // tamanho personalizado (adesivo, tag, cartão…): botão extra no 1º grupo de opções, preço calculado pela folha
-  const csOn = !isTopo && !!p.specs?.custom_size?.on && (p.variations || []).length > 0;
-  const csCfg = useCustomCfg(p.specs?.custom_size?.paper || "", csOn);
+  const csOn = !isTopo && !!csSpec.on && (csOnly || (p.variations || []).length > 0);
+  const csCfg = useCustomCfg(csSpec.paper || "", csOn);
   const [cs, setCs] = useState({ shape: "ret", w: "", h: "", qty: "" });
-  const csSel = csOn && sel[0] === "custom";
-  const csQ = csSel ? customQuote(csCfg, cs) : null;
+  const csSel = csOn && (csOnly || sel[0] === "custom");
+  const csQ = csSel ? customQuote(csCfg, cs, csSpec.tiers) : null;
+  const csLine = () => `${cs.shape === "red" ? `redondo de ${String(cs.w).replace(".", ",")} cm` : `${String(cs.w).replace(".", ",")} × ${String(cs.h).replace(".", ",")} cm`} · ${csQ.qty} unidades`;
   const [opt, setOpt] = useState({});
   const [txt, setTxt] = useState({});         // texto de opção adicional "g-c"
   const [mode, setMode] = useState({});       // campo -> "single" | "each"
@@ -159,8 +162,9 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const lines = [];
     if (kit && kits.length > 1) lines.push(`Kit: ${kit.qty} ${kitUnit(p)}`);
     const nm = (n) => String(n).trim().replace(/:+$/, "");
+    if (csOnly) lines.push(`Tamanho: ${csLine()}`);
     groups.forEach((g, gi) => lines.push(`${nm(g.name)}: ${gi === 0 && csSel
-      ? `Tamanho personalizado — ${cs.shape === "red" ? `redondo de ${String(cs.w).replace(".", ",")} cm` : `${String(cs.w).replace(".", ",")} × ${String(cs.h).replace(".", ",")} cm`} · ${csQ.qty} unidades`
+      ? `Tamanho personalizado — ${csLine()}`
       : String(g.values[sel[gi]].label).trim().replace(/\s*\n+\s*/g, " · ")}`));
     options.forEach((g, gi) => (opt[gi] || []).forEach((ci) => {
       const c = g.choices[ci]; const t = txt[`${gi}-${ci}`];
@@ -183,7 +187,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     if (per) lines.push(`Personalização: ${per}`);
     const key = JSON.stringify([p.id, lines]);
     addToCart({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price, lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "",
-      ...(csSel ? { meta: { sheets: csQ.sheets, per: csQ.per, paper: csCfg?.paper?.name || "" } } : {}) }); // folhas: só para o painel
+      ...(csSel ? { meta: { sheets: csQ.sheets, per: csQ.per, each: csQ.each, paper: csCfg?.paper?.name || "" } } : {}) }); // folhas: só para o painel
     setAdded(true); setErr("");
   }
 
@@ -236,8 +240,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           <h1>{p.name}</h1>
           {badge && <p className="sale-badge">{badge}</p>}
           <div className="price big">
-            {isTopo && topoVal == null && <small className="from">a partir de </small>}
-            <strong>{brl(isTopo && topoVal == null ? (topoCfg ? minTopoPrice(topoCfg) : Number(p.price) || 0) : price)}</strong>
+            {((isTopo && topoVal == null) || (csOnly && !csQ?.fits)) && <small className="from">a partir de </small>}
+            <strong>{brl(isTopo && topoVal == null ? (topoCfg ? minTopoPrice(topoCfg) : Number(p.price) || 0) : csOnly && !csQ?.fits ? (minTierPrice(csSpec.tiers) ?? Number(p.price)) : price)}</strong>
             {hasPromo(p) && <><s>{brl(p.price)}</s><span className="badge promo">Promoção</span></>}
           </div>
           {!available && <p className="unavail">Produto indisponível no momento.</p>}
@@ -250,6 +254,21 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                   {o.qty} {kitUnit(p)}{o.price !== "" && o.price != null && <small>{brl(o.price)}</small>}
                 </button>
               ))}</div>
+            </fieldset>
+          )}
+          {csOnly && csSpec.round !== false && (
+            <fieldset className="pick">
+              <legend>Modelo</legend>
+              <CustomSize part="shape" v={cs} set={(o) => { setCs((x) => ({ ...x, ...o })); setErr(""); setAdded(false); }} />
+            </fieldset>
+          )}
+          {csOnly && (
+            <fieldset className="pick">
+              <legend>Medidas</legend>
+              <CustomSize part="size" v={cs} set={(o) => { setCs((x) => ({ ...x, ...o })); setErr(""); setAdded(false); }} round={csSpec.round !== false} />
+              {csQ?.fits && <p className="csize-price">Valor: <strong>{brl(csQ.price)}</strong> para {csQ.qty} unidades</p>}
+              {csQ && !csQ.fits && <p className="err">Essa medida não cabe na folha. Fale com a gente pelo WhatsApp.</p>}
+              {!csCfg && <p className="hint">Carregando…</p>}
             </fieldset>
           )}
           {groups.map((g, gi) => (
