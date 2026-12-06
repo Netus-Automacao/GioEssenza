@@ -319,8 +319,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
 
           {persoOn && (
             <fieldset className="pick perso">
-              <legend>Nome ou frase para personalização <em>(opcional)</em></legend>
-              <textarea className="opt-input" rows={2} maxLength={300} value={perso} placeholder="Ex.: Maria Clara · 1 aninho · 15/03"
+              <legend>Descreva a personalização <em>(opcional)</em></legend>
+              <textarea className="opt-input" rows={2} maxLength={300} value={perso}
                 onChange={(e) => { setPerso(e.target.value); setErr(""); setAdded(false); }} />
               {perso.length > 240 && <small className="count">{perso.length}/300</small>}
             </fieldset>

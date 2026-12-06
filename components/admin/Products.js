@@ -450,7 +450,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
       <Card title="Especificações técnicas"><Specs value={p.specs} onChange={(specs) => set({ specs })} /></Card>
       <Card title="Personalização">
         <Toggle label="Topo de bolo (orçamento pela tabela)" hint="Ligado, a página do produto pede a foto de referência, a descrição, o tamanho do bolo, o modelo e o papel, e mostra o valor pela tabela de Orçamentos → Topo de bolo. As variações e opções deste produto deixam de aparecer." checked={!!p.specs.topo} onChange={(v) => set({ specs: { ...p.specs, topo: v } })} />
-        <Toggle label="Campo “Nome ou frase para personalização”" hint="Ligado, aparece na página do produto um campo livre (opcional) para o cliente escrever nome, frase ou data. Desligado, o cliente só escolhe as opções e adiciona ao carrinho." checked={!!p.specs.perso_field} onChange={(v) => set({ specs: { ...p.specs, perso_field: v } })} />
+        <Toggle label="Campo “Descreva a personalização”" hint="Ligado, aparece na página do produto um campo livre (opcional) para o cliente descrever a personalização. Desligado, o cliente só escolhe as opções e adiciona ao carrinho." checked={!!p.specs.perso_field} onChange={(v) => set({ specs: { ...p.specs, perso_field: v } })} />
         <CustomFields value={p.custom_fields} onChange={(custom_fields) => set({ custom_fields })} isKit={p.sale_type === "kit"} /></Card>
       <Card title="Variações" desc="Cor, modelo, tamanho, miolo… O cliente escolhe uma opção de cada grupo. Cada opção pode ter preço, foto e estoque próprios.">
         <Variations value={p.variations} onChange={(variations) => set({ variations })} photos={p.photos} stockOn={p.stock_enabled} />
