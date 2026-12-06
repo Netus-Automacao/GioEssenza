@@ -630,8 +630,8 @@ function TopoEditor({ setToast }) {
   async function save() {
     const { levels, ...rest } = t; // "modelos de topo" saíram: o valor depende só do tamanho e dos adicionais
     const data = { ...rest,
-      sizes: t.sizes.filter((z) => String(z.label).trim()).map((z) => ({ label: String(z.label).trim(), hint: String(z.hint || "").trim(), price: num(z.price), lami: num(z.lami) })),
-      tiers: Math.max(1, Math.min(6, parseInt(t.tiers) || 1)), sideExtra: num(t.sideExtra),
+      sizes: t.sizes.filter((z) => String(z.label).trim()).map((z) => ({ label: String(z.label).trim(), hint: String(z.hint || "").trim(), price: num(z.price) })),
+      tiers: Math.max(1, Math.min(6, parseInt(t.tiers) || 1)), sideExtra: num(t.sideExtra), metalExtra: num(t.metalExtra),
       shapes: lines(t.shapes), metals: lines(t.metals) };
     setBusy(true);
     const { error } = await supabase.from("topo_config").upsert({ id: 1, data, updated_at: new Date().toISOString() });
@@ -641,31 +641,31 @@ function TopoEditor({ setToast }) {
   }
   return (
     <>
-      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = tamanho do bolo + papel especial (se a referência tiver) + aplique lateral por andar (se tiver). “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
+      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = tamanho do bolo + papel especial e aplique lateral por andar (se o cliente marcar). “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
         <div className="q-topo">
-          <div className="q-topo-row q-th"><span>Tamanho</span><span>Equivale a</span><span>Valor</span><span>+ Papel especial</span><span /></div>
+          <div className="q-topo-row q-th"><span>Tamanho</span><span>Equivale a</span><span>Valor</span><span /></div>
           {t.sizes.map((z, i) => (
             <div key={i} className="q-topo-row">
               <input value={z.label} onChange={(e) => setSize(i, { label: e.target.value })} aria-label="Tamanho" />
               <input value={z.hint} onChange={(e) => setSize(i, { hint: e.target.value })} aria-label="Equivale a" />
               <input inputMode="decimal" value={money(z.price)} onChange={(e) => setSize(i, { price: e.target.value })} aria-label="Valor" />
-              <input inputMode="decimal" value={money(z.lami)} onChange={(e) => setSize(i, { lami: e.target.value })} aria-label="Acréscimo do papel especial" />
               <button className="ad-btn ghost sm danger" onClick={() => set({ sizes: t.sizes.filter((_, j) => j !== i) })} aria-label="Remover tamanho">✕</button>
             </div>
           ))}
         </div>
-        <button className="ad-link" onClick={() => set({ sizes: [...t.sizes, { label: "", hint: "", price: "", lami: "" }] })}>+ Adicionar tamanho</button>
+        <button className="ad-link" onClick={() => set({ sizes: [...t.sizes, { label: "", hint: "", price: "" }] })}>+ Adicionar tamanho</button>
       </Card>
-      <Card title="Andares e aplique lateral">
+      <Card title="Andares, aplique lateral e papel especial">
         <div className="ad-grid2">
           <Field label="Andares que o cliente pode escolher" hint="Ex.: 3 = opções 1, 2 e 3 andares."><input inputMode="numeric" value={t.tiers} onChange={(e) => set({ tiers: e.target.value })} /></Field>
           <Field label="Aplique na lateral: acréscimo por andar (R$)" hint="Proteção de acetato atrás dos apliques. Multiplica pelos andares."><input inputMode="decimal" value={money(t.sideExtra)} onChange={(e) => set({ sideExtra: e.target.value })} /></Field>
+          <Field label="Papel especial: acréscimo por andar (R$)" hint="Lamicote. Multiplica pelos andares."><input inputMode="decimal" value={money(t.metalExtra)} onChange={(e) => set({ metalExtra: e.target.value })} /></Field>
         </div>
       </Card>
       <Card title="Papel, formatos e aviso">
         <div className="ad-grid2">
           <Field label="Papel de todo topo"><input value={t.paper} onChange={(e) => set({ paper: e.target.value })} /></Field>
-          <Field label="Cores do papel especial / lamicote (uma por linha)" hint="Aparecem em “Referência de papel especial”. O cliente marca só se a referência tiver. Vazio = não oferece."><textarea rows={3} value={Array.isArray(t.metals) ? t.metals.join("\n") : t.metals} onChange={(e) => set({ metals: e.target.value.split("\n") })} /></Field>
+          <Field label="Cores do papel especial / lamicote (uma por linha)" hint="Aparecem em “Papel especial (opcional)”. Vazio = não oferece."><textarea rows={3} value={Array.isArray(t.metals) ? t.metals.join("\n") : t.metals} onChange={(e) => set({ metals: e.target.value.split("\n") })} /></Field>
         </div>
         <Field label="Formatos do bolo (um por linha)"><textarea rows={3} value={Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes} onChange={(e) => set({ shapes: e.target.value.split("\n") })} /></Field>
         <Field label="Aviso para o cliente (aparece depois de “Atenção:”)"><textarea rows={3} value={t.note} onChange={(e) => set({ note: e.target.value })} /></Field>

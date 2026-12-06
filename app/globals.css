@@ -1226,4 +1226,9 @@ button.q-tr{cursor:pointer}button.q-tr:hover{border-color:var(--ad-brand)}
 .ref-page{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.5rem}
 .ref-page img{max-width:min(100%,720px);max-height:80vh;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
 .ref-page p{margin:0;opacity:.7}
-.q-topo-row{grid-template-columns:8rem 10rem 5.5rem 7rem 2rem}
+.q-topo-row{grid-template-columns:8rem 10rem 5.5rem 2rem}
+.art-or-sep{text-align:center;margin:.5rem 0 0;font-size:.85rem;opacity:.6}
+label.choice-row{cursor:pointer}
+label.choice-row.busy{opacity:.6;cursor:progress}
+.art-or .hint{display:block;margin-top:.5rem}
+.ad-newver{position:sticky;top:0;z-index:60;grid-column:1/-1;display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.7rem 1rem;background:#FFF6E0;border-bottom:1.5px solid #D9A441;color:#5A4210;font-size:.9rem}

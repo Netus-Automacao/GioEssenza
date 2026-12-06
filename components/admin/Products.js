@@ -392,6 +392,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
             {ART_FOLDERS.map((f) => <option key={f.id} value={f.id}>Artes da pasta: {f.name}</option>)}
           </select>
         </Field>
+        <Toggle label="Cliente pode enviar foto de referência" hint={p.specs.art_folder ? "Ligado, o cliente escolhe uma arte do catálogo OU envia uma foto de referência (um dos dois é obrigatório). Desligado, a arte do catálogo fica opcional." : "Ligado, aparece na página do produto um campo opcional para o cliente enviar uma foto de referência."} checked={!!p.specs.art_ref} onChange={(v) => set({ specs: { ...p.specs, art_ref: v } })} />
         {p.specs.art_folder && (
           <Field label="Texto da escolha de arte" hint={`Aparece no botão como “Escolher …”. Vazio = “Escolher ${ART_FOLDERS.find((f) => f.id === p.specs.art_folder)?.art || "a arte"}”.`}>
             <input value={p.specs.art_label || ""} maxLength={60} placeholder={ART_FOLDERS.find((f) => f.id === p.specs.art_folder)?.art || "a arte"} onChange={(e) => set({ specs: { ...p.specs, art_label: e.target.value } })} />

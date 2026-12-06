@@ -145,7 +145,7 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
                       <div><dt>Condição</dt><dd>{o.condition || "—"}</dd></div>
                       <div><dt>Data desejada / do evento</dt><dd>{day(o.wanted_date)}</dd></div>
                       {o.theme && <div><dt>Tema</dt><dd>{o.theme}</dd></div>}
-                      {o.doubts && <div><dt>Dúvidas</dt><dd>{o.doubts}</dd></div>}
+                      {o.doubts && <div><dt>Informação adicional</dt><dd>{o.doubts}</dd></div>}
                     </dl>
                     <label className="ad-field"><span>Anotações internas (o cliente não vê)</span>
                       <textarea rows={2} defaultValue={o.notes} onBlur={(e) => e.target.value !== o.notes && update(o, { notes: e.target.value }, "Anotação salva")} />
