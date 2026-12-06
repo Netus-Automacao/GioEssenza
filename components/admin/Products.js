@@ -408,8 +408,9 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
       <Card title="Fotografias" desc="Até 10 fotos de apresentação, no formato retangular. Opcional: sem foto, o produto aparece com a inicial do nome.">
         <Photos photos={p.photos} originals={p.specs._originais || {}} onChange={(photos, o) => set({ photos, specs: { ...p.specs, _originais: o } })} />
       </Card>
-      <Card title="Vídeos" desc="Até 2 vídeos curtos do produto (MP4 ou MOV, até 50 MB cada). Aparecem na galeria, depois das fotos.">
-        <Videos list={p.specs.videos || []} onChange={(videos) => set({ specs: { ...p.specs, videos } })} />
+      <Card title="Vídeos" desc="Até 2 vídeos curtos do produto (MP4 ou MOV, até 50 MB cada). Aparecem na galeria, depois das fotos, tocando sozinhos e sem som (marque “Com som no site” para o cliente poder ligar o som).">
+        <Videos list={p.specs.videos || []} sound={p.specs.videos_sound || []}
+          onChange={(videos, videos_sound = p.specs.videos_sound || []) => set({ specs: { ...p.specs, videos, videos_sound: videos_sound.filter((u) => videos.includes(u)) } })} />
       </Card>
       <Card title="Forma de venda e preço">
         <div className="ad-grid2">
@@ -480,7 +481,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
 }
 
 /* ---------------- Lista ---------------- */
-function Videos({ list, onChange }) {
+function Videos({ list, sound, onChange }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   async function add(e) {
@@ -495,7 +496,11 @@ function Videos({ list, onChange }) {
       <div style={{ display: "flex", gap: ".8rem", flexWrap: "wrap" }}>
         {list.map((u, i) => (
           <div key={u} style={{ width: 160 }}>
-            <video src={u} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: 10, background: "#000", aspectRatio: "3/4", objectFit: "cover" }} />
+            <video src={u} controls muted playsInline preload="metadata" style={{ width: "100%", borderRadius: 10, background: "#000", aspectRatio: "3/4", objectFit: "cover" }} />
+            <label style={{ display: "flex", gap: ".4rem", alignItems: "center", fontSize: ".85rem", marginTop: ".3rem" }}>
+              <input type="checkbox" checked={sound.includes(u)} onChange={(e) => onChange(list, e.target.checked ? [...sound, u] : sound.filter((x) => x !== u))} />
+              Com som no site
+            </label>
             <button type="button" className="ad-btn ghost sm danger" style={{ width: "100%", marginTop: ".3rem" }} onClick={() => confirm("Remover este vídeo?") && onChange(list.filter((x) => x !== u))}>Remover</button>
           </div>
         ))}
