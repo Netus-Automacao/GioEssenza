@@ -1215,7 +1215,7 @@ button.q-tr{cursor:pointer}button.q-tr:hover{border-color:var(--ad-brand)}
 .topo-ref div{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem}
 .topo-ref .link{background:none;border:0;padding:0;color:#9B3B2A;cursor:pointer;font-size:.85rem;text-decoration:underline}
 .topo .btn.sm{padding:.45rem .9rem;font-size:.85rem;cursor:pointer}
-.topo-note{margin:1.6rem 0 0;padding:.85rem 1rem;border-radius:12px;background:color-mix(in srgb,var(--accent,var(--primary)) 14%,var(--bg));font-size:.88rem;line-height:1.5}
+.topo-note{margin:1.6rem 0 0;padding:.85rem 1rem;border-radius:12px;border:1.5px solid #D9A441;background:#FFF6E0;color:#5A4210;font-size:.88rem;line-height:1.5}
 .q-topo{display:flex;flex-direction:column;gap:.4rem;overflow-x:auto}
 .q-topo-row{display:grid;gap:.35rem;align-items:center;min-width:max-content}
 .q-topo-row.q-th span{font-size:.78rem;font-weight:600;opacity:.75}
