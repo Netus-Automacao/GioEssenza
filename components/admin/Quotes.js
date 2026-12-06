@@ -631,7 +631,8 @@ function TopoEditor({ setToast }) {
     const data = { ...t,
       levels: t.levels.filter((l) => String(l.name).trim()).map((l) => ({ name: String(l.name).trim(), desc: String(l.desc || "").trim() })),
       sizes: t.sizes.filter((z) => String(z.label).trim()).map((z) => ({ label: String(z.label).trim(), hint: String(z.hint || "").trim(), prices: t.levels.map((_, i) => num(z.prices?.[i])), lami: num(z.lami) })),
-      shapes: String(Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes).split(/\n|,/).map((x) => x.trim()).filter(Boolean) };
+      shapes: String(Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes).split(/\n|,/).map((x) => x.trim()).filter(Boolean),
+      metals: String(Array.isArray(t.metals) ? t.metals.join("\n") : t.metals || "").split(/\n|,/).map((x) => x.trim()).filter(Boolean) };
     setBusy(true);
     const { error } = await supabase.from("topo_config").upsert({ id: 1, data, updated_at: new Date().toISOString() });
     setBusy(false);
@@ -640,9 +641,9 @@ function TopoEditor({ setToast }) {
   }
   return (
     <>
-      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = modelo escolhido no tamanho do bolo, mais o acréscimo do lamicote se ele escolher. “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
+      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = modelo escolhido no tamanho do bolo, mais o acréscimo do lamicote se a referência tiver detalhe metalizado. “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
         <div className="q-topo">
-          <div className="q-topo-row q-th" style={{ gridTemplateColumns: cols }}><span>Tamanho</span><span>Equivale a</span>{t.levels.map((l, i) => <span key={i}>{l.name}</span>)}<span>+ Lamicote</span><span /></div>
+          <div className="q-topo-row q-th" style={{ gridTemplateColumns: cols }}><span>Tamanho</span><span>Equivale a</span>{t.levels.map((l, i) => <span key={i}>{l.name}</span>)}<span>+ Metalizado</span><span /></div>
           {t.sizes.map((z, i) => (
             <div key={i} className="q-topo-row" style={{ gridTemplateColumns: cols }}>
               <input value={z.label} onChange={(e) => setSize(i, { label: e.target.value })} aria-label="Tamanho" />
@@ -668,8 +669,8 @@ function TopoEditor({ setToast }) {
       </Card>
       <Card title="Papel, formatos e aviso">
         <div className="ad-grid2">
-          <Field label="Papel padrão"><input value={t.paper} onChange={(e) => set({ paper: e.target.value })} /></Field>
-          <Field label="Papel especial (com acréscimo)"><input value={t.lamiName} onChange={(e) => set({ lamiName: e.target.value })} /></Field>
+          <Field label="Papel de todo topo"><input value={t.paper} onChange={(e) => set({ paper: e.target.value })} /></Field>
+          <Field label="Cores de lamicote (uma por linha)" hint="O cliente escolhe só se a referência tiver detalhe metalizado. Vazio = não oferece."><textarea rows={3} value={Array.isArray(t.metals) ? t.metals.join("\n") : t.metals} onChange={(e) => set({ metals: e.target.value.split("\n") })} /></Field>
         </div>
         <Field label="Formatos do bolo (um por linha)"><textarea rows={3} value={Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes} onChange={(e) => set({ shapes: e.target.value.split("\n") })} /></Field>
         <Field label="Aviso para o cliente"><textarea rows={3} value={t.note} onChange={(e) => set({ note: e.target.value })} /></Field>

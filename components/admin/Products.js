@@ -341,7 +341,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
     const kops = (p.specs.kit?.options || []).filter((o) => parseInt(o.qty) > 0);
     if (p.sale_type === "kit" && !kops.length) return "Informe pelo menos uma opção de quantidade do kit.";
     if (kops.some((o) => o.price !== "" && o.price != null && Number(o.price) < 0)) return "Preços do kit não podem ser negativos.";
-    const variations = p.variations.filter((g) => g.name.trim()).map((g) => ({ ...g, name: g.name.trim(), values: g.values.filter((v) => v.label.trim()) })).filter((g) => g.values.length);
+    const variations = p.variations.filter((g) => g.name.trim()).map((g) => ({ ...g, name: g.name.trim(), values: g.values.filter((v) => v.label.trim()).map((v) => (v.photo && !p.photos.includes(v.photo) ? { ...v, photo: "" } : v)) })).filter((g) => g.values.length); // foto de variação só se ainda estiver nas fotos do produto (evita sobra ao duplicar)
     if (variations.some((g) => g.values.some((v) => v.price !== "" && v.price != null && Number(v.price) < 0))) return "Preços de variações não podem ser negativos.";
     const options = p.options.filter((g) => g.name.trim()).map((g) => ({ ...g, name: g.name.trim(), choices: g.choices.filter((c) => c.label.trim()) })).filter((g) => g.choices.length);
     if (options.some((g) => g.choices.some((c) => Number(c.extra) < 0))) return "Acréscimos não podem ser negativos.";
