@@ -101,7 +101,7 @@ function Variations({ value, onChange, photos, stockOn }) {
             <div className="ad-vhead"><span>Opção</span><span>{g.price_mode === "add" ? "Acréscimo (R$)" : "Preço (R$)"}</span>{stockOn && <span>Estoque</span>}<span>Foto</span><span>Disponível</span><span /></div>
             {g.values.map((v, vi) => (
               <div key={vi} className="ad-vrow">
-                <input placeholder="Ex.: Verde" value={v.label} onChange={(e) => setV(gi, vi, { label: e.target.value })} />
+                <textarea className="ad-vlabel" rows={Math.max(1, String(v.label || "").split("\n").length)} placeholder="Ex.: Verde" title="Enter para quebrar a linha: cada informação aparece numa linha do botão" value={v.label} onChange={(e) => setV(gi, vi, { label: e.target.value })} />
                 <input type="number" min="0" step="0.01" value={v.price ?? ""} onChange={(e) => setV(gi, vi, { price: e.target.value })} />
                 {stockOn && <input type="number" min="0" step="1" placeholder="—" value={v.stock ?? ""} onChange={(e) => setV(gi, vi, { stock: e.target.value })} />}
                 <select value={v.photo || ""} onChange={(e) => setV(gi, vi, { photo: e.target.value })}>

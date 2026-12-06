@@ -148,7 +148,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const lines = [];
     if (kit && kits.length > 1) lines.push(`Kit: ${kit.qty} ${kitUnit(p)}`);
     const nm = (n) => String(n).trim().replace(/:+$/, "");
-    groups.forEach((g, gi) => lines.push(`${nm(g.name)}: ${g.values[sel[gi]].label}`));
+    groups.forEach((g, gi) => lines.push(`${nm(g.name)}: ${String(g.values[sel[gi]].label).trim().replace(/\s*\n+\s*/g, " · ")}`));
     options.forEach((g, gi) => (opt[gi] || []).forEach((ci) => {
       const c = g.choices[ci]; const t = txt[`${gi}-${ci}`];
       lines.push(`${nm(g.name)}: ${c.label}${t ? ` — ${t.trim()}` : ""}${Number(c.extra) ? ` (+${brl(c.extra)})` : ""}`);
@@ -246,7 +246,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 const pr = v.price !== "" && v.price != null ? (g.price_mode === "add" ? `+${brl(v.price)}` : brl(v.price)) : "";
                 return (
                   <button key={vi} disabled={!ok} className={sel[gi] === vi ? "on" : ""} onClick={() => pickValue(gi, vi)}>
-                    {v.label}{pr && <small>{pr}</small>}{!ok && <small>esgotado</small>}
+                    <span className="v-label">{(() => { const [h, ...r] = String(v.label).trim().split(/\n+/); return <><b className="v-head">{h}</b>{r.length > 0 && <span className="v-rest">{r.join("\n")}</span>}</>; })()}</span>{pr && <small>{pr}</small>}{!ok && <small>esgotado</small>}
                   </button>
                 );
               })}</div>
