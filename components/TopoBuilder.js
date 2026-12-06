@@ -58,13 +58,13 @@ export default function TopoBuilder({ t, v, set }) {
 
       <fieldset className="pick">
         <legend>Tamanho do bolo</legend>
-        <div className="pills">
+        <div className="pills topo-sizes">
           {t.sizes.map((z, i) => (
             <button key={i} type="button" className={v.size === i ? "on" : ""} onClick={() => set({ size: i })}>
-              {z.label}<small>{[z.hint, brl(Number(z.price) || 0)].filter(Boolean).join(" · ")}</small>
+              {z.label}
             </button>
           ))}
-          <button type="button" className={v.size === "outro" ? "on" : ""} onClick={() => set({ size: "outro" })}>Outro tamanho<small>vou descrever</small></button>
+          <button type="button" className={v.size === "outro" ? "on" : ""} onClick={() => set({ size: "outro" })}>Outro tamanho</button>
         </div>
         {v.size === "outro" && (
           <input className="opt-input" value={v.other} onChange={(e) => set({ other: e.target.value })} maxLength={200} aria-label="Descreva o tamanho do bolo" />
