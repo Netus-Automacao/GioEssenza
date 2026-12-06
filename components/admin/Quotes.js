@@ -670,7 +670,7 @@ function TopoEditor({ setToast }) {
       <Card title="Papel, formatos e aviso">
         <div className="ad-grid2">
           <Field label="Papel de todo topo"><input value={t.paper} onChange={(e) => set({ paper: e.target.value })} /></Field>
-          <Field label="Cores de lamicote (uma por linha)" hint="O cliente escolhe só se a referência tiver detalhe metalizado. Vazio = não oferece."><textarea rows={3} value={Array.isArray(t.metals) ? t.metals.join("\n") : t.metals} onChange={(e) => set({ metals: e.target.value.split("\n") })} /></Field>
+          <Field label="Cores do papel especial / lamicote (uma por linha)" hint="Aparecem em “Referência de papel especial”. O cliente marca só se a referência tiver. Vazio = não oferece."><textarea rows={3} value={Array.isArray(t.metals) ? t.metals.join("\n") : t.metals} onChange={(e) => set({ metals: e.target.value.split("\n") })} /></Field>
         </div>
         <Field label="Formatos do bolo (um por linha)"><textarea rows={3} value={Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes} onChange={(e) => set({ shapes: e.target.value.split("\n") })} /></Field>
         <Field label="Aviso para o cliente"><textarea rows={3} value={t.note} onChange={(e) => set({ note: e.target.value })} /></Field>

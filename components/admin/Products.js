@@ -8,7 +8,7 @@ import Cropper from "./Cropper";
 import { Toggle, Field, Card } from "./ui";
 
 const MAX_PHOTOS = 10;
-const EMPTY_SPECS = { dimensions: {}, miolo: { uses: true }, capa: { uses: true }, materiais: [], laminacao: { has: "nao" }, estrutura: "", encadernacao: {}, acessorios: [], outros_acabamentos: "", arte: { tipo: "" } };
+const EMPTY_SPECS = { perso_field: true, dimensions: {}, miolo: { uses: true }, capa: { uses: true }, materiais: [], laminacao: { has: "nao" }, estrutura: "", encadernacao: {}, acessorios: [], outros_acabamentos: "", arte: { tipo: "" } };
 const EMPTY = { name: "", category_id: "", description: "", photos: [], price: "", promo_price: "", featured: false, active: false, stock_enabled: false, stock: 0,
   sale_type: "unit", kit_qty: "", sale_note: "", specs: EMPTY_SPECS, custom_fields: [], variations: [], options: [] };
 const move = (arr, i, d) => { const a = [...arr]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; };

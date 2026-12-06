@@ -101,7 +101,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const lines = [
       `Modelo: ${t.levels[tv.level].name}`,
       `Bolo: ${z ? `${z.label}${z.hint ? ` (${z.hint})` : ""}` : `outro tamanho — ${tv.other.trim()} (valor a confirmar)`} · ${tv.shape}`,
-      ...(tv.metal ? [`Metalizado: ${tv.metal} (lamicote)`] : []),
+      ...(tv.metal ? [`Papel especial: lamicote ${tv.metal.toLowerCase()}`] : []),
       `Pedido: ${tv.desc.trim().replace(/\s*\n+\s*/g, " / ")}`,
     ];
     // link curto do próprio site: no WhatsApp ele vira a prévia com a foto (o WhatsApp não aceita anexo por link)

@@ -88,20 +88,20 @@ export default function TopoBuilder({ t, v, set }) {
 
       {t.metals.length > 0 && (
         <fieldset className="pick">
-          <legend>A referência tem detalhe metalizado?</legend>
+          <legend>Referência de papel especial <em>(opcional)</em></legend>
           <div className="pills">
-            <button type="button" className={!v.metal ? "on" : ""} onClick={() => set({ metal: "" })}>Não tem</button>
+            <button type="button" className={!v.metal ? "on" : ""} onClick={() => set({ metal: "" })}>Não precisa<small>só papel fotográfico</small></button>
             {t.metals.map((m) => (
               <button key={m} type="button" className={v.metal === m ? "on" : ""} onClick={() => set({ metal: m })}>
                 {m}<small>{s ? `lamicote · + ${brl(Number(s.lami) || 0)}` : "lamicote"}</small>
               </button>
             ))}
           </div>
-          <small className="hint">Todo topo é feito em {String(t.paper || "").toLowerCase()}. Escolha uma cor só se a foto tiver partes {t.metals.length > 1 ? "metalizadas" : `em ${t.metals[0].toLowerCase()}`}.</small>
+          <small className="hint">Todo topo é feito em {String(t.paper || "").toLowerCase()}. Marque o papel especial (lamicote) só se a referência tiver partes {t.metals.length > 1 ? `em ${t.metals.map((m) => m.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " ou $1")}` : `em ${t.metals[0].toLowerCase()}`}.</small>
         </fieldset>
       )}
 
-      {t.note && <p className="topo-note">{t.note}</p>}
+      {t.note && <p className="topo-note" role="note"><strong>Atenção:</strong> {t.note}</p>}
     </div>
   );
 }
