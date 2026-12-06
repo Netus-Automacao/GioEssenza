@@ -295,6 +295,13 @@ export function TabHorarios({ s, set }) {
         </div>
         <Toggle label="Mostrar a linha “Feriados” no catálogo" checked={h.holiday.show} onChange={(v) => setH({ show: v })} />
       </Card>
+      <Card title="Feriados" desc="O site já conhece os feriados nacionais (Confraternização, Sexta-feira Santa, Tiradentes, Dia do Trabalho, Independência, Nossa Senhora Aparecida, Finados, Proclamação da República, Consciência Negra e Natal). No dia do feriado aparece “Fechado hoje · feriado” e o nome do feriado.">
+        <Toggle label="Não atendemos no Carnaval (segunda e terça)" hint="Ponto facultativo; a data muda todo ano e o site calcula sozinho." checked={h.holiday.carnaval !== false} onChange={(v) => setH({ carnaval: v })} />
+        <Toggle label="Não atendemos em Corpus Christi" hint="Ponto facultativo; a data muda todo ano e o site calcula sozinho." checked={h.holiday.corpus !== false} onChange={(v) => setH({ corpus: v })} />
+        <Field label="Feriados da cidade e outros dias sem atendimento" hint="Um por linha: dia/mês e o nome. Ex.: 26/01 Aniversário de Fazenda Rio Grande · 24/12 Véspera de Natal">
+          <textarea rows={4} value={h.holiday.custom || ""} onChange={(e) => setH({ custom: e.target.value })} />
+        </Field>
+      </Card>
     </>
   );
 }

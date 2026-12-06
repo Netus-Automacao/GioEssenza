@@ -2,6 +2,7 @@
 import { logSearch } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { holidayToday } from "@/lib/holidays";
 import { brl, waLink, openStatus, hasPromo, productAvailable, DAYS, cssVars, hourLabel, saleBadge, paymentLists, hexToRgbArr } from "@/lib/data";
 import { WaIcon, LinkIcon } from "./Icons";
 import CartButton from "./CartButton";
@@ -83,6 +84,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
   const [today, setToday] = useState(-1);
+  const [hol, setHol] = useState(""); // nome do feriado de hoje (vazio = dia normal)
   const [copied, setCopied] = useState(false);
   const top = useRef();
 
@@ -102,6 +104,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   useEffect(() => {
     const f = () => {
       setOpen(openStatus(s.hours));
+      setHol(holidayToday(s.hours.holiday));
       const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(new Date());
       setToday(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(wd));
     };
@@ -217,7 +220,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
           <h1>{s.name}</h1>
           {s.slogan && <p className="slogan">{s.slogan}</p>}
         </>}
-        {s.hours.show && open !== null && <span className={`status ${open ? "on" : "off"}`}>{open ? "Aberto agora" : "Fechado agora"}</span>}
+        {s.hours.show && open !== null && <span className={`status ${open ? "on" : "off"}`}>{open ? "Aberto agora" : hol ? "Fechado hoje · feriado" : "Fechado agora"}</span>}
         {s.description && <p className="desc">{s.description}</p>}
         {(() => {
           const links = (s.links || []).filter((l) => l.url);
@@ -302,12 +305,13 @@ export default function Catalog({ settings: s, categories = [], products = [], p
               <h2 className="sec-title">Horário de atendimento</h2>
               <ul className="hours">
                 {s.hours.days.map((d, i) => (
-                  <li key={i} className={i === today ? "today" : ""}><span>{DAYS[i]}{i === today && <em className="today-tag">hoje</em>}</span><span>{d.open ? `${hourLabel(d.start)} às ${hourLabel(d.end)}` : "Fechado"}</span></li>
+                  <li key={i} className={i === today ? "today" : ""}><span>{DAYS[i]}{i === today && <em className="today-tag">hoje</em>}</span><span>{i === today && hol ? (s.hours.holiday.open ? `Feriado · ${hourLabel(s.hours.holiday.start)} às ${hourLabel(s.hours.holiday.end)}` : "Feriado · Fechado") : d.open ? `${hourLabel(d.start)} às ${hourLabel(d.end)}` : "Fechado"}</span></li>
                 ))}
                 {s.hours.holiday.show && (
                   <li><span>Feriados</span><span>{s.hours.holiday.open ? `${hourLabel(s.hours.holiday.start)} às ${hourLabel(s.hours.holiday.end)}` : "Fechado"}</span></li>
                 )}
               </ul>
+              {hol && <p className="hol-today">Hoje é feriado: <strong>{hol}</strong>.{s.hours.holiday.open ? "" : " Não há atendimento hoje. Você pode montar o pedido e enviar, e respondemos no próximo dia útil."}</p>}
             </div>
           )}
         </section>
