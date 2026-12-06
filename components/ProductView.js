@@ -21,7 +21,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const options = isTopo ? [] : p.options || [];
   const fields = isTopo ? [] : p.custom_fields || [];
   const [topoCfg, setTopoCfg] = useState(null);
-  const [tv, setTv] = useState({ photo: "", desc: "", size: null, other: "", shape: "Redondo", level: null, metal: "" });
+  const [tv, setTv] = useState({ photo: "", desc: "", size: null, other: "", shape: "Redondo", tiers: 1, side: false, metal: "" });
   useEffect(() => {
     if (!isTopo) return;
     supabase.from("topo_config").select("data").eq("id", 1).maybeSingle().then(({ data }) => setTopoCfg(withTopo(data?.data)));
@@ -96,11 +96,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     if (!tv.desc.trim()) return setErr("Conte como você quer o topo (tema, nome, idade, o que mudar).");
     if (tv.size === null) return setErr("Escolha o tamanho do bolo.");
     if (tv.size === "outro" && !tv.other.trim()) return setErr("Descreva o tamanho do bolo.");
-    if (tv.level === null) return setErr("Escolha o modelo do topo.");
     const z = tv.size === "outro" ? null : t.sizes[tv.size];
     const lines = [
-      `Modelo: ${t.levels[tv.level].name}`,
-      `Bolo: ${z ? `${z.label}${z.hint ? ` (${z.hint})` : ""}` : `outro tamanho — ${tv.other.trim()} (valor a confirmar)`} · ${tv.shape}`,
+      `Bolo: ${z ? `${z.label}${z.hint ? ` (${z.hint})` : ""}` : `outro tamanho — ${tv.other.trim()} (valor a confirmar)`} · ${tv.shape} · ${tv.tiers} ${tv.tiers > 1 ? "andares" : "andar"}`,
+      `Aplique na lateral: ${tv.side ? `sim (acetato em ${tv.tiers} ${tv.tiers > 1 ? "andares" : "andar"})` : "não"}`,
       ...(tv.metal ? [`Papel especial: lamicote ${tv.metal.toLowerCase()}`] : []),
       `Pedido: ${tv.desc.trim().replace(/\s*\n+\s*/g, " / ")}`,
     ];

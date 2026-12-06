@@ -45,25 +45,8 @@ export default function TopoBuilder({ t, v, set }) {
 
       <fieldset className="pick">
         <legend>Conte como você quer o topo</legend>
-        <textarea className="opt-input" rows={4} maxLength={800} value={v.desc} onChange={(e) => set({ desc: e.target.value })}
-          placeholder="Ex.: Tema Baby Looney Tunes, nome Heitor e “1 ano”. Quero todos os personagens da foto, mas sem o Taz. Cores azul e amarelo." />
-        <small className="hint">Diga o tema, nome, idade e o que quer manter ou mudar em relação à foto.</small>
-      </fieldset>
-
-      <fieldset className="pick">
-        <legend>Tamanho do bolo</legend>
-        <div className="pills">
-          {t.sizes.map((z, i) => (
-            <button key={i} type="button" className={v.size === i ? "on" : ""} onClick={() => set({ size: i })}>
-              {z.label}{z.hint && <small>{z.hint}</small>}
-            </button>
-          ))}
-          <button type="button" className={v.size === "outro" ? "on" : ""} onClick={() => set({ size: "outro" })}>Outro tamanho<small>vou descrever</small></button>
-        </div>
-        {v.size === "outro" && (
-          <input className="opt-input" value={v.other} onChange={(e) => set({ other: e.target.value })} maxLength={200}
-            placeholder="Ex.: bolo de 2 andares, 20 cm embaixo e 15 cm em cima, 12 cm de altura" />
-        )}
+        <textarea className="opt-input" rows={4} maxLength={800} value={v.desc} onChange={(e) => set({ desc: e.target.value })} />
+        <small className="hint">Diga o tema, nome, idade e o que quer manter ou mudar em relação à foto de referência.</small>
       </fieldset>
 
       <fieldset className="pick">
@@ -74,16 +57,39 @@ export default function TopoBuilder({ t, v, set }) {
       </fieldset>
 
       <fieldset className="pick">
-        <legend>Modelo do topo</legend>
-        <div className="pills topo-levels">
-          {t.levels.map((l, i) => (
-            <button key={i} type="button" className={v.level === i ? "on" : ""} onClick={() => set({ level: i })}>
-              <span className="topo-lv">{l.name}{s && <b>{brl(Number(s.prices?.[i]) || 0)}</b>}</span>
-              {l.desc && <small>{l.desc}</small>}
+        <legend>Tamanho do bolo</legend>
+        <div className="pills">
+          {t.sizes.map((z, i) => (
+            <button key={i} type="button" className={v.size === i ? "on" : ""} onClick={() => set({ size: i })}>
+              {z.label}<small>{[z.hint, brl(Number(z.price) || 0)].filter(Boolean).join(" · ")}</small>
             </button>
           ))}
+          <button type="button" className={v.size === "outro" ? "on" : ""} onClick={() => set({ size: "outro" })}>Outro tamanho<small>vou descrever</small></button>
         </div>
-        <small className="hint">Na dúvida, escolha o mais parecido com a foto. A gente confere antes de confirmar.</small>
+        {v.size === "outro" && (
+          <input className="opt-input" value={v.other} onChange={(e) => set({ other: e.target.value })} maxLength={200} aria-label="Descreva o tamanho do bolo" />
+        )}
+        {v.size === "outro" && <small className="hint">Descreva o tamanho (peso ou medidas). O valor será confirmado pelo WhatsApp.</small>}
+      </fieldset>
+
+      <fieldset className="pick">
+        <legend>Quantos andares tem o bolo?</legend>
+        <div className="pills">
+          {Array.from({ length: t.tiers }, (_, i) => i + 1).map((n) => (
+            <button key={n} type="button" className={v.tiers === n ? "on" : ""} onClick={() => set({ tiers: n })}>{n} {n > 1 ? "andares" : "andar"}</button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="pick">
+        <legend>Tem aplique na lateral do bolo?</legend>
+        <div className="pills">
+          <button type="button" className={!v.side ? "on" : ""} onClick={() => set({ side: false })}>Não</button>
+          <button type="button" className={v.side ? "on" : ""} onClick={() => set({ side: true })}>
+            Sim<small>{t.sideExtra > 0 ? `+ ${brl(t.sideExtra)} por andar` : "com proteção de acetato"}</small>
+          </button>
+        </div>
+        <small className="hint">Os apliques da lateral levam proteção de acetato atrás, para não estragar com a umidade do bolo.</small>
       </fieldset>
 
       {t.metals.length > 0 && (
@@ -93,7 +99,7 @@ export default function TopoBuilder({ t, v, set }) {
             <button type="button" className={!v.metal ? "on" : ""} onClick={() => set({ metal: "" })}>Não precisa<small>só papel fotográfico</small></button>
             {t.metals.map((m) => (
               <button key={m} type="button" className={v.metal === m ? "on" : ""} onClick={() => set({ metal: m })}>
-                {m}<small>{s ? `lamicote · + ${brl(Number(s.lami) || 0)}` : "lamicote"}</small>
+                {m}<small>{s ? `+ ${brl(Number(s.lami) || 0)}` : "lamicote"}</small>
               </button>
             ))}
           </div>
