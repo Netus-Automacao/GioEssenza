@@ -625,14 +625,14 @@ function TopoEditor({ setToast }) {
   if (!t) return <p className="ad-muted">Carregando…</p>;
   const set = (o) => setT((x) => ({ ...x, ...o }));
   const setSize = (i, o) => set({ sizes: t.sizes.map((z, j) => (j === i ? { ...z, ...o } : z)) });
-  const cols = `7rem 9.5rem repeat(${t.levels.length}, 4.6rem) 4.6rem 2rem`;
-  const setLevel = (i, o) => set({ levels: t.levels.map((l, j) => (j === i ? { ...l, ...o } : l)) });
+  const lines = (v) => String(Array.isArray(v) ? v.join("\n") : v || "").split(/\n|,/).map((x) => x.trim()).filter(Boolean);
+  const money = (v) => String(v ?? "").replace(".", ",");
   async function save() {
-    const data = { ...t,
-      levels: t.levels.filter((l) => String(l.name).trim()).map((l) => ({ name: String(l.name).trim(), desc: String(l.desc || "").trim() })),
-      sizes: t.sizes.filter((z) => String(z.label).trim()).map((z) => ({ label: String(z.label).trim(), hint: String(z.hint || "").trim(), prices: t.levels.map((_, i) => num(z.prices?.[i])), lami: num(z.lami) })),
-      shapes: String(Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes).split(/\n|,/).map((x) => x.trim()).filter(Boolean),
-      metals: String(Array.isArray(t.metals) ? t.metals.join("\n") : t.metals || "").split(/\n|,/).map((x) => x.trim()).filter(Boolean) };
+    const { levels, ...rest } = t; // "modelos de topo" saíram: o valor depende só do tamanho e dos adicionais
+    const data = { ...rest,
+      sizes: t.sizes.filter((z) => String(z.label).trim()).map((z) => ({ label: String(z.label).trim(), hint: String(z.hint || "").trim(), price: num(z.price), lami: num(z.lami) })),
+      tiers: Math.max(1, Math.min(6, parseInt(t.tiers) || 1)), sideExtra: num(t.sideExtra),
+      shapes: lines(t.shapes), metals: lines(t.metals) };
     setBusy(true);
     const { error } = await supabase.from("topo_config").upsert({ id: 1, data, updated_at: new Date().toISOString() });
     setBusy(false);
@@ -641,31 +641,26 @@ function TopoEditor({ setToast }) {
   }
   return (
     <>
-      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = modelo escolhido no tamanho do bolo, mais o acréscimo do lamicote se a referência tiver detalhe metalizado. “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
+      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = tamanho do bolo + papel especial (se a referência tiver) + aplique lateral por andar (se tiver). “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
         <div className="q-topo">
-          <div className="q-topo-row q-th" style={{ gridTemplateColumns: cols }}><span>Tamanho</span><span>Equivale a</span>{t.levels.map((l, i) => <span key={i}>{l.name}</span>)}<span>+ Metalizado</span><span /></div>
+          <div className="q-topo-row q-th"><span>Tamanho</span><span>Equivale a</span><span>Valor</span><span>+ Papel especial</span><span /></div>
           {t.sizes.map((z, i) => (
-            <div key={i} className="q-topo-row" style={{ gridTemplateColumns: cols }}>
+            <div key={i} className="q-topo-row">
               <input value={z.label} onChange={(e) => setSize(i, { label: e.target.value })} aria-label="Tamanho" />
               <input value={z.hint} onChange={(e) => setSize(i, { hint: e.target.value })} aria-label="Equivale a" />
-              {t.levels.map((l, k) => <input key={k} inputMode="decimal" value={String(z.prices?.[k] ?? "").replace(".", ",")} aria-label={l.name}
-                onChange={(e) => { const pr = [...(z.prices || [])]; pr[k] = e.target.value; setSize(i, { prices: pr }); }} />)}
-              <input inputMode="decimal" value={String(z.lami ?? "").replace(".", ",")} onChange={(e) => setSize(i, { lami: e.target.value })} aria-label="Acréscimo do lamicote" />
+              <input inputMode="decimal" value={money(z.price)} onChange={(e) => setSize(i, { price: e.target.value })} aria-label="Valor" />
+              <input inputMode="decimal" value={money(z.lami)} onChange={(e) => setSize(i, { lami: e.target.value })} aria-label="Acréscimo do papel especial" />
               <button className="ad-btn ghost sm danger" onClick={() => set({ sizes: t.sizes.filter((_, j) => j !== i) })} aria-label="Remover tamanho">✕</button>
             </div>
           ))}
         </div>
-        <button className="ad-link" onClick={() => set({ sizes: [...t.sizes, { label: "", hint: "", prices: t.levels.map(() => ""), lami: "" }] })}>+ Adicionar tamanho</button>
+        <button className="ad-link" onClick={() => set({ sizes: [...t.sizes, { label: "", hint: "", price: "", lami: "" }] })}>+ Adicionar tamanho</button>
       </Card>
-      <Card title="Modelos de topo" desc="Nome e explicação curta que aparecem para o cliente escolher.">
-        {t.levels.map((l, i) => (
-          <div key={i} className="q-item q-lv">
-            <input value={l.name} onChange={(e) => setLevel(i, { name: e.target.value })} aria-label="Nome do modelo" />
-            <input value={l.desc} onChange={(e) => setLevel(i, { desc: e.target.value })} aria-label="Explicação" />
-            <button className="ad-btn ghost sm danger" onClick={() => set({ levels: t.levels.filter((_, j) => j !== i), sizes: t.sizes.map((z) => ({ ...z, prices: (z.prices || []).filter((_, j) => j !== i) })) })} aria-label="Remover modelo">✕</button>
-          </div>
-        ))}
-        <button className="ad-link" onClick={() => set({ levels: [...t.levels, { name: "", desc: "" }] })}>+ Adicionar modelo</button>
+      <Card title="Andares e aplique lateral">
+        <div className="ad-grid2">
+          <Field label="Andares que o cliente pode escolher" hint="Ex.: 3 = opções 1, 2 e 3 andares."><input inputMode="numeric" value={t.tiers} onChange={(e) => set({ tiers: e.target.value })} /></Field>
+          <Field label="Aplique na lateral: acréscimo por andar (R$)" hint="Proteção de acetato atrás dos apliques. Multiplica pelos andares."><input inputMode="decimal" value={money(t.sideExtra)} onChange={(e) => set({ sideExtra: e.target.value })} /></Field>
+        </div>
       </Card>
       <Card title="Papel, formatos e aviso">
         <div className="ad-grid2">
@@ -673,7 +668,7 @@ function TopoEditor({ setToast }) {
           <Field label="Cores do papel especial / lamicote (uma por linha)" hint="Aparecem em “Referência de papel especial”. O cliente marca só se a referência tiver. Vazio = não oferece."><textarea rows={3} value={Array.isArray(t.metals) ? t.metals.join("\n") : t.metals} onChange={(e) => set({ metals: e.target.value.split("\n") })} /></Field>
         </div>
         <Field label="Formatos do bolo (um por linha)"><textarea rows={3} value={Array.isArray(t.shapes) ? t.shapes.join("\n") : t.shapes} onChange={(e) => set({ shapes: e.target.value.split("\n") })} /></Field>
-        <Field label="Aviso para o cliente"><textarea rows={3} value={t.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+        <Field label="Aviso para o cliente (aparece depois de “Atenção:”)"><textarea rows={3} value={t.note} onChange={(e) => set({ note: e.target.value })} /></Field>
         <div className="ad-row"><button className="ad-btn" onClick={save} disabled={busy}>{busy ? "Salvando…" : "Salvar tabela do topo de bolo"}</button></div>
         <p className="ad-muted q-small">Para o cliente usar: em Produtos, abra o produto de topo de bolo e ligue “Topo de bolo (orçamento pela tabela)”.</p>
       </Card>
