@@ -3,7 +3,7 @@ import Link from "next/link";
 import ArtPicker from "./ArtPicker";
 import MioloPicker from "./MioloPicker";
 import { usePickerBack, closePicker } from "./usePickerBack";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, uploadReference } from "@/lib/supabase";
 import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE } from "@/lib/data";
 import { addToCart } from "@/lib/cart";
@@ -213,15 +213,13 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
         <div className="gallery">
           <div className="gallery-main" onTouchStart={(e) => setTouch(e.touches[0].clientX)}
             onTouchEnd={(e) => { if (touch !== null) { const dx = e.changedTouches[0].clientX - touch; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); setTouch(null); } }}>
-            {media[idx]?.t === "vid" ? <video key={media[idx].u} src={media[idx].u} controls playsInline preload="metadata" />
+            {media[idx]?.t === "vid" ? <GalleryVideo key={media[idx].u} src={media[idx].u} sound={(p.specs?.videos_sound || []).includes(media[idx].u)} />
               : media[idx] ? <img src={media[idx].u} alt={`${p.name} — foto ${idx + 1}`} /> : <span className="ph big">{p.name?.charAt(0)}</span>}
             {n > 1 && (
               <>
-                {media[idx]?.t !== "vid" && <>
-                  {/* toque em qualquer lado da foto também passa (a seta é só indicação visual) */}
-                  <button className="gal-tap prev" onClick={() => go(-1)} tabIndex={-1} aria-hidden="true" />
-                  <button className="gal-tap next" onClick={() => go(1)} tabIndex={-1} aria-hidden="true" />
-                </>}
+                {/* toque em qualquer lado (foto ou vídeo) também passa; no vídeo, o meio pausa/continua */}
+                <button className="gal-tap prev" onClick={() => go(-1)} tabIndex={-1} aria-hidden="true" />
+                <button className="gal-tap next" onClick={() => go(1)} tabIndex={-1} aria-hidden="true" />
                 <button className="gal-nav prev" onClick={() => go(-1)} aria-label="Foto anterior"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
                 <button className="gal-nav next" onClick={() => go(1)} aria-label="Próxima foto"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
                 <span className="gal-count">{idx + 1} / {n}</span>
@@ -464,3 +462,31 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     </main>
   );
 }
+
+/* Vídeo da galeria: toca sozinho, em loop, sem som (a não ser que o produto marque "com som"),
+   preenchendo o quadro. Sem os controles do navegador, para o toque nas laterais e o deslizar
+   passarem para a próxima foto/vídeo como nas fotos. Toque no meio pausa/continua. */
+function GalleryVideo({ src, sound }) {
+  const ref = useRef(null);
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [prog, setProg] = useState(0);
+  useEffect(() => { const v = ref.current; if (!v) return; v.muted = true; v.play().catch(() => setPaused(true)); }, []);
+  const toggle = () => { const v = ref.current; if (!v) return; if (v.paused) { v.play().catch(() => {}); setPaused(false); } else { v.pause(); setPaused(true); } };
+  return (
+    <>
+      <video ref={ref} src={src} muted playsInline loop autoPlay preload="auto"
+        onTimeUpdate={(e) => setProg(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0)} />
+      <button className="gal-play" onClick={toggle} aria-label={paused ? "Tocar vídeo" : "Pausar vídeo"}>
+        {paused && <span><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></span>}
+      </button>
+      {sound && (
+        <button className="gal-sound" onClick={() => { const v = ref.current; if (!v) return; v.muted = !muted; setMuted(!muted); if (v.paused) { v.play().catch(() => {}); setPaused(false); } }} aria-label={muted ? "Ligar o som" : "Desligar o som"}>
+          {muted ? "🔇" : "🔊"}
+        </button>
+      )}
+      <span className="gal-prog" style={{ transform: `scaleX(${prog})` }} />
+    </>
+  );
+}
+
