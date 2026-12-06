@@ -41,16 +41,17 @@ export function useCustomCfg(paperId, on) {
   return cfg;
 }
 
-export default function CustomSize({ v, set, round = true }) {
+export default function CustomSize({ v, set, round = true, part }) {
+  // part: "shape" (só o modelo), "size" (só as medidas) ou vazio (os dois)
   return (
-    <div className="csize">
-      {round && (
+    <div className={`csize${part ? " csize-part" : ""}`}>
+      {round && part !== "size" && (
         <div className="pills csize-shape">
           <button type="button" className={v.shape !== "red" ? "on" : ""} onClick={() => set({ shape: "ret" })}>Quadrado ou retangular</button>
           <button type="button" className={v.shape === "red" ? "on" : ""} onClick={() => set({ shape: "red" })}>Redondo</button>
         </div>
       )}
-      <div className="csize-grid">
+      {part !== "shape" && <div className="csize-grid">
         {v.shape === "red" ? (
           <label>Diâmetro (cm)<input className="opt-input" inputMode="decimal" value={v.w} onChange={(e) => set({ w: e.target.value })} /></label>
         ) : <>
@@ -58,7 +59,7 @@ export default function CustomSize({ v, set, round = true }) {
           <label>Altura (cm)<input className="opt-input" inputMode="decimal" value={v.h} onChange={(e) => set({ h: e.target.value })} /></label>
         </>}
         <label>Quantidade<input className="opt-input" inputMode="numeric" value={v.qty} onChange={(e) => set({ qty: e.target.value })} /></label>
-      </div>
+      </div>}
     </div>
   );
 }

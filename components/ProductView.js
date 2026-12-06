@@ -256,10 +256,16 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
               ))}</div>
             </fieldset>
           )}
+          {csOnly && csSpec.round !== false && (
+            <fieldset className="pick">
+              <legend>Modelo</legend>
+              <CustomSize part="shape" v={cs} set={(o) => { setCs((x) => ({ ...x, ...o })); setErr(""); setAdded(false); }} />
+            </fieldset>
+          )}
           {csOnly && (
             <fieldset className="pick">
-              <legend>Tamanho e quantidade</legend>
-              <CustomSize v={cs} set={(o) => { setCs((x) => ({ ...x, ...o })); setErr(""); setAdded(false); }} round={csSpec.round !== false} />
+              <legend>Medidas</legend>
+              <CustomSize part="size" v={cs} set={(o) => { setCs((x) => ({ ...x, ...o })); setErr(""); setAdded(false); }} round={csSpec.round !== false} />
               {csQ?.fits && <p className="csize-price">Valor: <strong>{brl(csQ.price)}</strong> para {csQ.qty} unidades</p>}
               {csQ && !csQ.fits && <p className="err">Essa medida não cabe na folha. Fale com a gente pelo WhatsApp.</p>}
               {!csCfg && <p className="hint">Carregando…</p>}
