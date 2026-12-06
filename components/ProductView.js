@@ -76,7 +76,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const available = productAvailable(p) && (max == null || max > 0);
   const specs = specSections(p.specs);
   const badge = saleBadge(p);
-  const photos = [...new Set([...(p.photos || []), ...groups.flatMap((g) => g.values.map((v) => v.photo).filter(Boolean))])];
+  const photos = [...new Set(p.photos || [])]; // fotos de variação só valem se estiverem entre as fotos do produto
   const units = (fi) => (isKit && mode[fi] === "each" ? kitQty : 1);
 
   function pickValue(gi, vi) {
