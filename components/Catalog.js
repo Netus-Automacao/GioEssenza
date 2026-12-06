@@ -63,12 +63,20 @@ function Card({ p, preview, compact }) {
     </>
   );
   const cls = `card${compact ? " compact" : ""}`;
-  return preview ? <div className={cls}>{inner}</div> : <Link href={`/produto/${p.id}`} className={cls}>{inner}</Link>;
+  return preview ? <div className={cls}>{inner}</div> : <Link href={`/produto/${p.id}`} className={cls} onClick={rememberSpot}>{inner}</Link>;
 }
 
 const Grid = ({ items, preview, compact }) => (
   <div className={compact ? "grid grid3" : "grid"}>{items.map((p) => <Card key={p.id} p={p} preview={preview} compact={compact} />)}</div>
 );
+
+/* guarda a pasta e a posição da lista ao abrir um produto (o “Voltar” do produto e o do celular voltam para cá) */
+function rememberSpot() {
+  try {
+    sessionStorage.setItem("cat-scroll:" + window.location.search, String(Math.round(window.scrollY)));
+    sessionStorage.setItem("cat-back", "1");
+  } catch {}
+}
 
 export default function Catalog({ settings: s, categories = [], products = [], preview = false }) {
   const [cat, setCat] = useState(null);   // null = início; "all" = todos; id = uma categoria
@@ -82,6 +90,14 @@ export default function Catalog({ settings: s, categories = [], products = [], p
     if (preview) return;
     const c = new URLSearchParams(window.location.search).get("c");
     if (c) setCat(c);
+    // voltando de um produto: volta para a mesma pasta e para o mesmo ponto da lista
+    const k = "cat-scroll:" + window.location.search;
+    const y = Number(sessionStorage.getItem(k));
+    if (y > 0) {
+      sessionStorage.removeItem(k);
+      const go = () => window.scrollTo(0, y);
+      requestAnimationFrame(() => { go(); setTimeout(go, 120); setTimeout(go, 400); });
+    }
   }, []);
   useEffect(() => {
     const f = () => {

@@ -1227,3 +1227,7 @@ button.q-tr{cursor:pointer}button.q-tr:hover{border-color:var(--ad-brand)}
 .ref-page img{max-width:min(100%,720px);max-height:80vh;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
 .ref-page p{margin:0;opacity:.7}
 .q-topo-row{grid-template-columns:8rem 10rem 5.5rem 7rem 2rem}
+.art-or-sep{text-align:center;margin:.5rem 0 0;font-size:.85rem;opacity:.6}
+label.choice-row{cursor:pointer}
+label.choice-row.busy{opacity:.6;cursor:progress}
+.art-or .hint{display:block;margin-top:.5rem}
