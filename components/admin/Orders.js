@@ -135,6 +135,7 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
                         <strong>Item {i + 1}: {it.name}</strong>
                         <span>Quantidade: {it.label}</span>
                         {it.lines.filter((l) => !/^Kit:/.test(l)).map((l, j) => <span key={j}>{l.replace(/::/g, ":")}</span>)}
+                        {it.meta?.sheets > 0 && <span className="ad-meta">🖨 {it.meta.sheets} folha{it.meta.sheets > 1 ? "s" : ""}{it.meta.paper ? ` de ${it.meta.paper}` : ""} ({it.meta.per} por folha) — só você vê</span>}
                         <span>Valor: {brl(it.price * it.qty)}</span>
                       </div>
                     ))}

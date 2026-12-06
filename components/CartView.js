@@ -65,7 +65,7 @@ export default function CartView({ settings: s }) {
     const order = {
       customer: name.trim(), phone: "55" + digits, total, delivery: mode, payment: method, condition: pay.conditions.join(" ou "),
       wanted_date: date || null, theme: "", doubts: info.trim(), message,
-      items: items.map((x) => ({ id: x.id, name: x.name, qty: x.qty, price: x.price, lines: x.lines, photo: x.photo, label: saleLabel(x, x.qty) })),
+      items: items.map((x) => ({ id: x.id, name: x.name, qty: x.qty, price: x.price, lines: x.lines, photo: x.photo, label: saleLabel(x, x.qty), ...(x.meta ? { meta: { ...x.meta, sheets: x.meta.sheets * x.qty } } : {}) })),
     };
     // client_ref: identificador único deste envio; o banco recusa o mesmo envio duas vezes
     const ref = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : null;
