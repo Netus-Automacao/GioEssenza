@@ -12,6 +12,7 @@ import Miolos from "./Miolos";
 import Receipts from "./Receipts";
 import Sales from "./Sales";
 import Quotes from "./Quotes";
+import NewVersion from "./NewVersion";
 
 const TABS = [
   ["dashboard", "Visão geral"], ["produtos", "Produtos"], ["pedidos", "Pedidos"], ["recibos", "Recibos"], ["vendas", "Gestão de vendas"], ["orcamentos", "Orçamentos"],
@@ -154,6 +155,7 @@ function Dashboard({ initialTab }) {
 
   return (
     <div className="ad">
+      <NewVersion />
       <aside className="ad-side">
         <div className="ad-brand">{draft.logo && <img src={draft.logo} alt="" />}<div><strong>{draft.name}</strong><span>Painel</span></div></div>
         <nav>{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}{k === "pedidos" && newOrders > 0 && <span className="ad-badge">{newOrders}</span>}</button>)}</nav>

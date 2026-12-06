@@ -24,8 +24,7 @@ export default function CartView({ settings: s }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [date, setDate] = useState("");
-  const [theme, setTheme] = useState("");
-  const [doubts, setDoubts] = useState("");
+  const [info, setInfo] = useState(""); // informação adicional (opcional)
   const [sent, setSent] = useState(false);
   const total = (items || []).reduce((a, x) => a + x.price * x.qty, 0);
   const wa = s.whatsapp_enabled && s.whatsapp;
@@ -58,15 +57,14 @@ export default function CartView({ settings: s }) {
     if (method) out.push(`• *Pagamento:* ${method}`);
     if (pay.conditions.length) out.push(`• *Condição:* ${pay.conditions.join(" ou ")}`);
     if (date) out.push(`• *Data desejada / do evento:* ${date.split("-").reverse().join("/")}`);
-    if (theme.trim()) out.push(`• *Tema para confecção:* ${theme.trim()}`);
-    if (doubts.trim()) out.push(`• *Dúvidas:* ${doubts.trim()}`);
+    if (info.trim()) out.push(`• *Informação adicional:* ${info.trim()}`);
     out.push("", "", "Aguardo a confirmação do pedido. Obrigado(a)!");
     const message = out.join("\n");
     window.open(waLink(s.whatsapp, message), "_blank");
     // registra o pedido no painel e esvazia o carrinho
     const order = {
       customer: name.trim(), phone: "55" + digits, total, delivery: mode, payment: method, condition: pay.conditions.join(" ou "),
-      wanted_date: date || null, theme: theme.trim(), doubts: doubts.trim(), message,
+      wanted_date: date || null, theme: "", doubts: info.trim(), message,
       items: items.map((x) => ({ id: x.id, name: x.name, qty: x.qty, price: x.price, lines: x.lines, photo: x.photo, label: saleLabel(x, x.qty) })),
     };
     // client_ref: identificador único deste envio; o banco recusa o mesmo envio duas vezes
@@ -160,12 +158,8 @@ export default function CartView({ settings: s }) {
               <input className="opt-input" type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(""); }} />
             </fieldset>
             <fieldset className="pick">
-              <legend>Tema para confecção do produto <em>(opcional)</em></legend>
-              <input className="opt-input" value={theme} maxLength={200} placeholder="Ex.: floral, Stitch, tons de rosa…" onChange={(e) => { setTheme(e.target.value); setErr(""); }} />
-            </fieldset>
-            <fieldset className="pick">
-              <legend>Dúvidas <em>(opcional)</em></legend>
-              <textarea className="opt-input" rows={3} maxLength={400} value={doubts} placeholder="Escreva aqui se tiver alguma dúvida" onChange={(e) => setDoubts(e.target.value)} />
+              <legend>Informação adicional <em>(opcional)</em></legend>
+              <textarea className="opt-input" rows={3} maxLength={600} value={info} onChange={(e) => setInfo(e.target.value)} aria-label="Informação adicional" />
             </fieldset>
             <div className="cart-total"><span>Total dos produtos</span><strong>{brl(total)}</strong></div>
             <p className="hint">O pedido é confirmado no atendimento pelo WhatsApp.</p>

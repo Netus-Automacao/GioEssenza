@@ -45,7 +45,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const artFolder = isTopo ? "" : p.specs?.art_folder || "";
   const [art, setArt] = useState(null);       // arte escolhida no catálogo
   // fora das etiquetas escolares, o cliente escolhe uma arte do catálogo OU envia uma foto de referência (obrigatório um dos dois)
-  const refOn = !!artFolder && artFolder !== "etiquetas";
+  const refOn = !isTopo && !!p.specs?.art_ref; // botão "foto de referência" ligado no cadastro
   const [artRef, setArtRef] = useState("");
   const [refBusy, setRefBusy] = useState(false);
   async function pickRef(e) {
@@ -139,7 +139,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       setNeed("miolo"); document.getElementById("row-miolo")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr("Escolha o miolo.");
     }
-    if (refOn && !art && !artRef) {
+    if (refOn && artFolder && !art && !artRef) {
       setNeed("arte"); document.getElementById("row-arte")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr(`Escolha ${artWhat(p.specs)} no catálogo ou envie uma foto de referência.`);
     }
@@ -318,7 +318,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           {mioloOpen && <MioloPicker miolos={miolos} chosen={miolo} mark={s.arts?.watermark || ""} onClose={closePicker}
             onPick={(m) => { setMiolo(m); setNeed(""); setErr(""); setAdded(false); closePicker(); }} />}
 
-          {artFolder && (
+          {(artFolder || refOn) && (
             art ? (
               <div className="choice-row done">
                 <img src={art.thumb} alt="" />
@@ -340,20 +340,20 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 </div>
               ) : (
                 <div id="row-arte" className={refOn ? `art-or${need === "arte" ? " need" : ""}` : ""}>
-                  <button type="button" className={`choice-row${refOn && need === "arte" ? " need" : ""}`} onClick={() => setArtOpen(true)}>
+                  {artFolder && <button type="button" className={`choice-row${refOn && need === "arte" ? " need" : ""}`} onClick={() => setArtOpen(true)}>
                     <span className="choice-ico" aria-hidden="true">🎨</span>
                     <strong>Escolher {artWhat(p.specs)}</strong>
                     {!refOn && <span className="tag">opcional</span>}<span className="choice-go" aria-hidden="true">›</span>
-                  </button>
+                  </button>}
                   {refOn && <>
-                    <p className="art-or-sep">ou</p>
+                    {artFolder && <p className="art-or-sep">ou</p>}
                     <label className={`choice-row${need === "arte" ? " need" : ""}${refBusy ? " busy" : ""}`}>
                       <input type="file" accept="image/*" onChange={pickRef} hidden disabled={refBusy} />
                       <span className="choice-ico" aria-hidden="true">📷</span>
                       <strong>{refBusy ? "Enviando a imagem…" : "Enviar uma foto de referência"}</strong>
-                      <span className="choice-go" aria-hidden="true">›</span>
+                      {!artFolder && <span className="tag">opcional</span>}<span className="choice-go" aria-hidden="true">›</span>
                     </label>
-                    <small className="hint">Escolha uma arte do catálogo ou mande a imagem de como você quer {artWhat(p.specs)}. Um dos dois é obrigatório.</small>
+                    <small className="hint">{artFolder ? `Escolha uma arte do catálogo ou mande a imagem de como você quer ${artWhat(p.specs)}. Um dos dois é obrigatório.` : "Se tiver um modelo de como você quer, envie a imagem aqui."}</small>
                   </>}
                 </div>
               )
