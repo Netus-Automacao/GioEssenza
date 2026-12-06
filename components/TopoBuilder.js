@@ -94,16 +94,14 @@ export default function TopoBuilder({ t, v, set }) {
 
       {t.metals.length > 0 && (
         <fieldset className="pick">
-          <legend>Referência de papel especial <em>(opcional)</em></legend>
+          <legend>Papel especial <em>(opcional)</em></legend>
           <div className="pills">
-            <button type="button" className={!v.metal ? "on" : ""} onClick={() => set({ metal: "" })}>Não precisa<small>só papel fotográfico</small></button>
             {t.metals.map((m) => (
-              <button key={m} type="button" className={v.metal === m ? "on" : ""} onClick={() => set({ metal: m })}>
-                {m}<small>{s ? `+ ${brl(Number(s.lami) || 0)}` : "lamicote"}</small>
+              <button key={m} type="button" className={v.metal === m ? "on" : ""} aria-pressed={v.metal === m} onClick={() => set({ metal: v.metal === m ? "" : m })}>
+                {m}{t.metalExtra > 0 && <small>+ {brl(t.metalExtra)} por andar</small>}
               </button>
             ))}
           </div>
-          <small className="hint">Todo topo é feito em {String(t.paper || "").toLowerCase()}. Marque o papel especial (lamicote) só se a referência tiver partes {t.metals.length > 1 ? `em ${t.metals.map((m) => m.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " ou $1")}` : `em ${t.metals[0].toLowerCase()}`}.</small>
         </fieldset>
       )}
 
