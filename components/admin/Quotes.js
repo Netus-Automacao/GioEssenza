@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
 import { withTopo } from "@/lib/topo";
 import { Card, Field } from "./ui";
-import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea } from "@/lib/orc";
+import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea, markZone, DEFAULT_CONFIG } from "@/lib/orc";
 
 /* Aba de produtos com receita: Gio = encadernação; 55 Personalizados = canecas */
 export const AREAS = {
@@ -60,23 +60,22 @@ export default function Quotes({ setToast, storeName = "", area = "encadernacao"
 }
 
 /* ---------- desenho da folha ---------- */
-function SheetSvg({ sheet, L }) {
-  const W = num(sheet.w), H = num(sheet.h), a = usableArea(sheet);
-  const pieces = [];
-  if (L && L.per) {
-    for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) {
-      const x = a.x + c * (L.pw + L.gap), y = a.y + r * (L.ph + L.gap);
-      pieces.push(L.round
-        ? <circle key={`${r}-${c}`} cx={x + L.pw / 2} cy={y + L.ph / 2} r={L.pw / 2} className="q-piece" />
-        : <rect key={`${r}-${c}`} x={x} y={y} width={L.pw} height={L.ph} rx={1.5} className="q-piece" />);
-    }
-  }
+function SheetSvg({ sheet: sh, L }) {
+  const sheet = { ...DEFAULT_CONFIG.sheet, ...(sh || {}) };
+  const W = num(sheet.w), H = num(sheet.h), a = usableArea(sheet), Z = markZone(sheet);
+  const mi = num(sheet.markIn), ml = num(sheet.markLen);
+  const pieces = (L?.pos || []).map((p, i) => L.round
+    ? <circle key={i} cx={p.x + L.pw / 2} cy={p.y + L.ph / 2} r={L.pw / 2} className="q-piece" />
+    : <rect key={i} x={p.x} y={p.y} width={L.pw} height={L.ph} rx={1.5} className="q-piece" />);
   return (
     <svg className="q-sheet" viewBox={`-2 -2 ${W + 4} ${H + 4}`} role="img" aria-label="Desenho da folha com as peças">
       <rect x={0} y={0} width={W} height={H} className="q-paper" />
-      <rect x={num(sheet.ml)} y={num(sheet.mt)} width={W - num(sheet.ml) - num(sheet.mr)} height={H - num(sheet.mt) - num(sheet.mb)} rx={3} className="q-safe" />
-      <rect x={5} y={5} width={6} height={6} className="q-mark" />
-      <path d={`M${W - 14} 5H${W - 5}V14`} className="q-markl" /><path d={`M5 ${H - 14}V${H - 5}H14`} className="q-markl" />
+      <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={3} className="q-safe" />
+      {Z > 0 && <>
+        {[[0, 0], [W - Z, 0], [0, H - Z]].map(([x, y], i) => <rect key={i} x={x} y={y} width={Z} height={Z} className="q-paper" />)}
+        <rect x={mi} y={mi} width={6} height={6} className="q-mark" />
+        <path d={`M${W - mi - ml} ${mi}H${W - mi}V${mi + ml}`} className="q-markl" /><path d={`M${mi} ${H - mi - ml}V${H - mi}H${mi + ml}`} className="q-markl" />
+      </>}
       {pieces}
     </svg>
   );
@@ -240,7 +239,7 @@ function Papelaria({ db, setToast, storeName }) {
           <div className="q-result">
             <div>
               <SheetSvg sheet={cfg.sheet} L={P?.L?.per ? P.L : null} />
-              {P?.L?.per ? <p className="ad-muted q-small q-center">{P.name || "Parte impressa"}: {P.L.per} por folha ({P.L.cols} × {P.L.rows}{P.L.rotated ? ", deitada" : ""}){P.L.alt.per !== P.L.per ? ` · na outra posição ${P.L.alt.per}` : ""}</p> : null}
+              {P?.L?.per ? <p className="ad-muted q-small q-center">{P.name || "Parte impressa"}: {P.L.per} por folha{P.L.rotated ? " (deitada)" : ""}{P.L.alt.per !== P.L.per ? ` · na outra posição ${P.L.alt.per}` : ""}</p> : null}
             </div>
             <div className="q-nums">
               {!Q.units ? <p className="ad-muted">Informe a quantidade de unidades.</p> : Q.total <= 0 ? <p className="ad-muted">Adicione uma parte impressa, materiais ou tempo de montagem.</p> : <>
@@ -594,7 +593,7 @@ function Regras({ db, setDb, setToast }) {
           <Field label="Perda padrão dos materiais (%)" hint="Folhas que estragam, sobras de corte. Cada insumo pode ter a sua perda (aba Insumos)."><input inputMode="decimal" value={c.loss} onChange={(e) => set({ loss: e.target.value })} /></Field>
         </div>
       </Card>
-      <Card title="Área de corte (Silhouette)" desc="Medidas em milímetros. A área verde é a área segura: as peças nunca passam dela.">
+      <Card title="Área de corte (Silhouette)" desc="Medidas em milímetros. A área verde é a borda de corte; os cantos das marcas de registro ficam livres. As peças nunca passam dela.">
         <div className="q-result">
           <SheetSvg sheet={c.sheet} L={L} />
           <div>
@@ -607,6 +606,9 @@ function Regras({ db, setDb, setToast }) {
               <Field label="Margem de baixo"><input inputMode="decimal" value={c.sheet.mb} onChange={(e) => setS({ mb: e.target.value })} /></Field>
               <Field label="Espaçamento entre peças"><input inputMode="decimal" value={c.sheet.gap} onChange={(e) => setS({ gap: e.target.value })} /></Field>
               <Field label="Folga de segurança" hint="Encolhe a área segura em cada lado"><input inputMode="decimal" value={c.sheet.safety} onChange={(e) => setS({ safety: e.target.value })} /></Field>
+              <Field label="Marca de registro: distância da borda" hint="Da borda da folha até a marca"><input inputMode="decimal" value={c.sheet.markIn ?? 10} onChange={(e) => setS({ markIn: e.target.value })} /></Field>
+              <Field label="Marca de registro: tamanho" hint="Comprimento do braço da marca"><input inputMode="decimal" value={c.sheet.markLen ?? 20} onChange={(e) => setS({ markLen: e.target.value })} /></Field>
+              <Field label="Distância das peças até a marca" hint="Para o Silhouette ler a marca"><input inputMode="decimal" value={c.sheet.markGap ?? 5} onChange={(e) => setS({ markGap: e.target.value })} /></Field>
             </div>
             <p className="q-unit">Área útil: <strong>{fmt(a.w / 10, 1)} × {fmt(a.h / 10, 1)} cm</strong> · exemplo: tag 5 × 6 cm → <strong>{L.per} por folha</strong></p>
           </div>
