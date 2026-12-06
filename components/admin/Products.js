@@ -7,7 +7,7 @@ import ProductView from "@/components/ProductView";
 import Cropper from "./Cropper";
 import { Toggle, Field, Card } from "./ui";
 
-const MAX_PHOTOS = 10;
+const MAX_PHOTOS = 20;
 const EMPTY_SPECS = { perso_field: true, dimensions: {}, miolo: { uses: true }, capa: { uses: true }, materiais: [], laminacao: { has: "nao" }, estrutura: "", encadernacao: {}, acessorios: [], outros_acabamentos: "", arte: { tipo: "" } };
 const EMPTY = { name: "", category_id: "", description: "", photos: [], price: "", promo_price: "", featured: false, active: false, stock_enabled: false, stock: 0,
   sale_type: "unit", kit_qty: "", sale_note: "", specs: EMPTY_SPECS, custom_fields: [], variations: [], options: [] };
@@ -28,8 +28,8 @@ function Photos({ photos, originals, onChange }) {
     if (!files.length) return setErr("Use imagens JPG, PNG ou WebP.");
     if (mode === "add") {
       const room = MAX_PHOTOS - photos.length - queue.filter((j) => j.mode === "add").length;
-      if (room <= 0) return setErr("Limite máximo de 10 imagens atingido.");
-      if (files.length > room) { setErr(`Limite máximo de 10 imagens atingido. Só ${room} serão adicionadas.`); files = files.slice(0, room); }
+      if (room <= 0) return setErr(`Limite máximo de ${MAX_PHOTOS} imagens atingido.`);
+      if (files.length > room) { setErr(`Limite máximo de ${MAX_PHOTOS} imagens atingido. Só ${room} serão adicionadas.`); files = files.slice(0, room); }
     }
     setQueue((q) => [...q, ...files.map((file) => ({ file, src: URL.createObjectURL(file), mode, idx }))]);
   }
@@ -405,7 +405,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
           <textarea rows={3} value={p.specs.importante} onChange={(e) => set({ specs: { ...p.specs, importante: e.target.value } })} />
         </Field>
       </Card>
-      <Card title="Fotografias" desc="Até 10 fotos de apresentação, no formato retangular. Opcional: sem foto, o produto aparece com a inicial do nome.">
+      <Card title="Fotografias" desc="Até 20 fotos de apresentação, no formato retangular. Opcional: sem foto, o produto aparece com a inicial do nome.">
         <Photos photos={p.photos} originals={p.specs._originais || {}} onChange={(photos, o) => set({ photos, specs: { ...p.specs, _originais: o } })} />
       </Card>
       <Card title="Vídeos" desc="Até 2 vídeos curtos do produto (MP4 ou MOV, até 50 MB cada). Aparecem na galeria, depois das fotos, tocando sozinhos e sem som (marque “Com som no site” para o cliente poder ligar o som).">
