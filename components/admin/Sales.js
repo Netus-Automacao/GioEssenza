@@ -283,7 +283,7 @@ function ManualOrder({ initial, prods, setToast, onClose, onSaved }) {
   const [d, setD] = useState(() => ({
     customer: initial.customer || "", phone: formatPhone(initial.phone || ""), date: initial.created_at ? localDate(initial.created_at) : todayLocal(),
     status: initial.status || "aprovado", notes: initial.notes || "", payment: initial.payment || "", delivery: initial.delivery || "",
-    items: initial.items?.length ? initial.items.map((it) => ({ id: it.id || "", name: it.name, qty: String(it.qty), price: moneyInput(it.price) })) : [blankLine()],
+    items: initial.items?.length ? initial.items.map((it) => ({ id: it.id || "", name: it.name, qty: String(it.qty), price: moneyInput(it.price), keep: { lines: it.lines || [], label: it.label, qty: it.qty, meta: it.meta } })) : [blankLine()],
   }));
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const total = round2(d.items.reduce((a, it) => a + parseMoney(it.qty) * parseMoney(it.price), 0));
@@ -294,7 +294,9 @@ function ManualOrder({ initial, prods, setToast, onClose, onSaved }) {
     setError("");
     const items = d.items.filter((it) => it.name.trim()).map((it) => {
       const qty = Math.max(0, parseMoney(it.qty));
-      return { id: it.id || null, name: it.name.trim(), qty, price: round2(parseMoney(it.price)), lines: [], label: `${qty} unidade${qty === 1 ? "" : "s"}` };
+      const k = it.keep; // itens vindos do site/orçamento mantêm as especificações (tamanho, papel…) e a etiqueta de quantidade
+      return { id: it.id || null, name: it.name.trim(), qty, price: round2(parseMoney(it.price)), lines: k?.lines || [],
+        label: k && k.qty === qty && k.label ? k.label : `${qty} unidade${qty === 1 ? "" : "s"}`, ...(k?.meta ? { meta: k.meta } : {}) };
     });
     if (d.customer.trim().length < 3) return setError("Informe o nome do cliente (mínimo 3 letras).");
     if (!items.length) return setError("Adicione pelo menos um produto.");

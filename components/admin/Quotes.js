@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
 import { withTopo } from "@/lib/topo";
-import { formatPhone } from "@/lib/sales";
+import { formatPhone, waNumber, orderCode } from "@/lib/sales";
 import { Card, Field } from "./ui";
 import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea, markZone, DEFAULT_CONFIG, cleanTiers, tierPrice, tierIndex, tierLabel } from "@/lib/orc";
 
@@ -152,6 +152,82 @@ function calcQuote(f, db) {
     each: units ? total / units : 0, profit: total - cost, profitPct: total > 0 ? ((total - cost) / total) * 100 : 0 };
 }
 
+// mensagem do orçamento para o WhatsApp: um bloco por item, valor total e aviso do pagamento
+export function quoteMsg(q, storeName = "") {
+  const out = [`Olá${q.customer ? `, ${String(q.customer).trim().split(/\s+/)[0]}` : ""}! 😊`, `Segue o orçamento${storeName ? ` da *${storeName}*` : ""} para sua análise:`, ""];
+  (q.items || []).forEach((it, i) => {
+    out.push(`*Item ${i + 1}*`, `Produto: *${it.product}*`);
+    if (it.size) out.push(`Tamanho: ${it.size}`);
+    out.push(`Quantidade: ${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`);
+    if (it.paper) out.push(`Papel: ${it.paper}`);
+    if (it.each) out.push(`Valor unitário: ${brl(it.each)}`);
+    out.push(`Valor: ${brl(it.value)}`, "");
+  });
+  if (q.details?.trim()) out.push(`Observações: ${q.details.trim()}`, "");
+  out.push(`*Valor total: ${brl(q.total)}*`, "", "Para confirmar o pedido, é necessário efetuar o pagamento.", "Qualquer dúvida, estou à disposição. 💚");
+  return out.join("\n");
+}
+// orçamento salvo → dados da mensagem (os antigos, sem itens, viram um item só)
+const savedMsg = (q) => ({ customer: q.customer, phone: q.phone, details: q.data?.details, total: q.total,
+  items: q.data?.items?.length ? q.data.items : [{ product: q.data?.title || q.data?.desc || "Produto", qty: q.data?.units || 1, value: q.total }] });
+
+/* Orçamento aprovado pelo cliente → pedido na aba Pedidos (etapa "Novo"), para seguir o fluxo normal até o recibo */
+function ApproveQuote({ q, onClose, onDone, setToast, storeName }) {
+  const m = savedMsg(q);
+  const [d, setD] = useState(() => ({ customer: q.customer || "", phone: formatPhone(q.phone || ""), wanted_date: "", delivery: "", payment: "", info: q.data?.details || "",
+    items: m.items.map((it) => ({ ...it, value: Number(it.value || 0).toFixed(2).replace(".", ",") })) }));
+  const [busy, setBusy] = useState(false);
+  const setItem = (i, o) => setD((x) => ({ ...x, items: x.items.map((it, j) => (j === i ? { ...it, ...o } : it)) }));
+  const total = round2(d.items.reduce((t, it) => t + num(String(it.value).replace(",", ".")), 0));
+  async function create() {
+    if (d.customer.trim().length < 2) return setToast("Informe o nome do cliente.");
+    const digits = d.phone.replace(/\D/g, "");
+    const items = d.items.map((it) => {
+      const value = round2(num(String(it.value).replace(",", ".")));
+      const lines = [it.size && `Tamanho: ${it.size}`, it.paper && `Papel: ${it.paper}`].filter(Boolean);
+      return { id: null, name: it.product, qty: 1, price: value, label: `${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`, lines, ...(it.meta ? { meta: it.meta } : {}) };
+    });
+    const row = { customer: d.customer.trim(), phone: digits ? (digits.length <= 11 ? "55" + digits : digits) : "", items, total,
+      delivery: d.delivery.trim(), payment: d.payment.trim(), wanted_date: d.wanted_date || null, doubts: d.info.trim(), theme: "",
+      status: "novo", source: "manual", notes: `Criado a partir do orçamento nº ${q.number}.`,
+      message: quoteMsg({ customer: d.customer, details: d.info, total, items: d.items.map((it) => ({ ...it, value: num(String(it.value).replace(",", ".")) })) }, storeName) };
+    setBusy(true);
+    const { data, error } = await supabase.from("orders").insert(row).select().single();
+    if (error) { setBusy(false); return setToast("Não foi possível criar o pedido: " + error.message); }
+    await supabase.from("orc_quotes").update({ data: { ...q.data, order_id: data.id, order_number: data.number } }).eq("id", q.id);
+    setBusy(false); setToast(`Pedido ${orderCode(data.number)} criado — está na aba Pedidos`); onDone();
+  }
+  return (
+    <div className="q-approve">
+      <Card title={`Orçamento nº ${q.number} → pedido`} desc="Confira e ajuste o que precisar. O pedido entra em Pedidos como “Novo” e segue o fluxo normal até o recibo."
+        aside={<button className="ad-btn ghost sm" onClick={onClose}>Fechar</button>}>
+        <div className="ad-grid2">
+          <Field label="Cliente"><input value={d.customer} onChange={(e) => setD({ ...d, customer: e.target.value })} /></Field>
+          <Field label="WhatsApp"><input inputMode="tel" value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} onBlur={(e) => setD({ ...d, phone: formatPhone(e.target.value) })} placeholder="(41) 99999-9999" /></Field>
+          <Field label="Data desejada / do evento"><input type="date" value={d.wanted_date} onChange={(e) => setD({ ...d, wanted_date: e.target.value })} /></Field>
+          <Field label="Recebimento"><input value={d.delivery} onChange={(e) => setD({ ...d, delivery: e.target.value })} placeholder="Ex.: Retirada, Uber Entregas" /></Field>
+          <Field label="Pagamento"><input value={d.payment} onChange={(e) => setD({ ...d, payment: e.target.value })} placeholder="Ex.: Pix" /></Field>
+          <Field label="Informação adicional"><input value={d.info} onChange={(e) => setD({ ...d, info: e.target.value })} /></Field>
+        </div>
+        {d.items.map((it, i) => (
+          <div key={i} className="q-print">
+            <p className="q-sub">Item {i + 1}</p>
+            <div className="ad-grid2">
+              <Field label="Produto"><input value={it.product} onChange={(e) => setItem(i, { product: e.target.value })} /></Field>
+              <Field label="Quantidade"><input inputMode="numeric" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} /></Field>
+              {it.size !== undefined && <Field label="Tamanho"><input value={it.size} onChange={(e) => setItem(i, { size: e.target.value })} /></Field>}
+              {it.paper !== undefined && <Field label="Papel"><input value={it.paper} onChange={(e) => setItem(i, { paper: e.target.value })} /></Field>}
+              <Field label="Valor do item (R$)"><input inputMode="decimal" value={it.value} onChange={(e) => setItem(i, { value: e.target.value })} /></Field>
+            </div>
+          </div>
+        ))}
+        <p className="q-price">Total do pedido <strong>{brl(total)}</strong></p>
+        <div className="ad-row"><button className="ad-btn" onClick={create} disabled={busy}>{busy ? "Criando…" : "Criar pedido"}</button><button className="ad-btn ghost" onClick={onClose}>Cancelar</button></div>
+      </Card>
+    </div>
+  );
+}
+
 function printDesc(p) {
   const size = p.round ? `${fmt(p.w, 1)} cm de diâmetro` : `${fmt(p.w, 1)} × ${fmt(p.h, 1)} cm`;
   return `${p.name || "Impressão"} ${p.round ? "redondo " : ""}${size}${p.paper?.name ? ` — ${p.paper.name}` : ""}`;
@@ -225,19 +301,21 @@ function Papelaria({ db, setToast, storeName }) {
   useEffect(() => { loadQuotes(); }, []);
 
   const title = f.title.trim() || (folha ? Q.items.filter((p) => p.sheets).map((p) => p.name || "Item").join(" + ") || "Papelaria por folha" : "Produto personalizado");
-  const lines = folha
-    ? Q.items.filter((p) => p.sheets).map((p) => `• ${p.qty} × ${printDesc(p)}: ${brl(p.price)}`)
-    : [`• ${Q.units} × ${title}${Q.units > 1 ? ` — ${brl(Q.total / Q.units)} cada` : ""}`];
-  const msg = (q) => [`Olá${q.customer ? `, ${q.customer.trim()}` : ""}! 😊`, `Segue o orçamento${storeName ? ` da *${storeName}*` : ""}:`, "",
-    ...q.lines, ...(q.details ? [q.details.trim()] : []), `*Total: ${brl(q.total)}*`, "", "Qualquer dúvida, estou à disposição."].join("\n");
-  const waUrl = (q) => { const d = String(q.phone || "").replace(/\D/g, ""); return `https://wa.me/${d ? (d.length <= 11 ? "55" + d : d) : ""}?text=${encodeURIComponent(msg(q))}`; };
-  const current = { customer: f.customer, phone: f.phone, lines, details: f.details, total: Q.total };
+  // itens do orçamento (mensagem ao cliente e pedido): produto, tamanho, quantidade, papel e valor
+  const msgItems = folha
+    ? Q.items.filter((p) => p.sheets).map((p) => ({ product: `${p.name || "Item"}${p.round ? " redondo" : ""}`,
+      size: p.round ? `${fmt(p.w, 1)} cm de diâmetro` : `${fmt(p.w, 1)} × ${fmt(p.h, 1)} cm`, qty: p.qty, paper: p.paper?.name || "", value: round2(p.price),
+      meta: { sheets: p.sheets, per: p.L.per, paper: p.paper?.name || "" } }))
+    : [{ product: title, qty: Q.units, value: Q.total, each: Q.units > 1 ? Q.total / Q.units : 0 }];
+  const waUrl = (q) => `https://wa.me/${waNumber(q.phone)}?text=${encodeURIComponent(quoteMsg(q, storeName))}`;
+  const current = { customer: f.customer, phone: f.phone, items: msgItems, details: f.details, total: Q.total };
+  const [approving, setApproving] = useState(null); // orçamento salvo virando pedido
 
   async function save() {
     if (!ok) return;
     const desc = folha ? title : `${Q.units} × ${title}`;
     const row = { kind: folha ? "folha" : "livre", customer: f.customer.trim(), phone: f.phone.trim(), total: Q.total, sheets: Q.sheets,
-      data: { desc, title, units: Q.units, details: f.details, lines, cost: round2(Q.cost), profit: round2(Q.profit),
+      data: { desc, title, units: Q.units, details: f.details, items: msgItems, cost: round2(Q.cost), profit: round2(Q.profit),
         prints: Q.prints.filter((p) => p.sheets).map((p) => ({ desc: printDesc(p), per_sheet: p.L.per, sheets: p.sheets })), form: f } };
     const { error } = await supabase.from("orc_quotes").insert(row);
     if (error) return setToast("Erro ao salvar: " + error.message);
@@ -364,7 +442,8 @@ function Papelaria({ db, setToast, storeName }) {
         </Card></div>
       </div>
 
-      <Card title="Orçamentos salvos">
+      {approving && <ApproveQuote q={approving} storeName={storeName} onClose={() => setApproving(null)} setToast={setToast} onDone={() => { setApproving(null); loadQuotes(); }} />}
+      <Card title="Orçamentos salvos" desc="Quando o cliente aprovar, toque em “Aprovado pelo cliente”: o orçamento vira um pedido na aba Pedidos.">
         {quotes === null ? <p className="ad-muted">Carregando…</p> : !quotes.length ? <p className="ad-muted">Nenhum orçamento salvo ainda.</p> : (
           <ul className="ad-plist ad-gallist">
             {quotes.map((q) => (
@@ -375,7 +454,9 @@ function Papelaria({ db, setToast, storeName }) {
                 </div>
                 <div className="ad-pactions">
                   {q.data?.form && <button className="ad-btn ghost sm" onClick={() => open(q)}>Abrir</button>}
-                  <a className="ad-btn ghost sm" href={waUrl({ ...q, lines: q.data?.lines || [`• ${q.data?.units || 1} × ${q.data?.title || q.data?.desc}`], details: q.data?.details })} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                  {q.data?.order_number ? <span className="ad-tag ok">✓ Virou o pedido {orderCode(q.data.order_number)}</span>
+                    : <button className="ad-btn sm" onClick={() => { setApproving(q); setTimeout(() => document.querySelector(".q-approve")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}>Aprovado pelo cliente</button>}
+                  <a className="ad-btn ghost sm" href={waUrl(savedMsg(q))} target="_blank" rel="noopener noreferrer">WhatsApp</a>
                   <button className="ad-btn ghost sm danger" onClick={() => del(q)}>Excluir</button>
                 </div>
               </li>
