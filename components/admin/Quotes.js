@@ -88,7 +88,8 @@ function SheetSvg({ sheet: sh, L }) {
    • Produto completo (agenda, caixa, kit…): folhas pelo CUSTO do papel (papel + tinta de “Papéis por folha”) + tempo de corte,
      insumos de produção e tempo de montagem → custo ÷ (1 − margem). Itens prontos (bala, bombom…) somam pelo custo, sem lucro.
    O cliente recebe só o preço; folhas, custo e lucro ficam no painel. */
-const PIECE = { name: "", shape: "ret", w: "", h: "", qty: "", paper: "" };
+const PIECE = { name: "", shape: "ret", w: "", h: "", qty: "", paper: "", paperName: "" };
+const OTHER = "__outro"; // papel fora da lista: nome digitado; custo calculado como o primeiro papel
 const EMPTY = { mode: "folha", title: "", units: "", details: "", customer: "", phone: "", sheetItems: [{ ...PIECE, name: "Adesivo" }],
   prints: [{ ...PIECE, name: "Capa" }], items: [], extras: [], ready: [], readyExtras: [], minutes: "", margin: "", final: "" };
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -96,7 +97,9 @@ const PROD_CATS = CATS.filter(([k]) => k !== "pronto"), READY_CATS = CATS.filter
 
 // peça impressa → folhas pela área do Silhouette
 function piece(p, papers, cfg) {
-  const paper = papers.find((x) => x.id === p.paper) || papers[0];
+  const other = p.paper === OTHER;
+  const base = papers.find((x) => x.id === p.paper) || papers[0];
+  const paper = other ? { ...papers[0], id: OTHER, name: String(p.paperName || "").trim() || "Outro papel" } : base;
   const round = p.shape === "red";
   const w = num(p.w) * 10, h = (round ? num(p.w) : num(p.h)) * 10;
   const L = w > 0 && h > 0 ? layout(cfg.sheet, w, h, round) : null;
@@ -150,7 +153,7 @@ function calcQuote(f, db) {
 
 function printDesc(p) {
   const size = p.round ? `${fmt(p.w, 1)} cm de diâmetro` : `${fmt(p.w, 1)} × ${fmt(p.h, 1)} cm`;
-  return `${p.name || "Impressão"} ${p.round ? "redondo " : ""}${size}`;
+  return `${p.name || "Impressão"} ${p.round ? "redondo " : ""}${size}${p.paper?.name ? ` — ${p.paper.name}` : ""}`;
 }
 
 // formulário de uma peça impressa (usado nos dois modos)
@@ -173,7 +176,13 @@ function PieceForm({ p, R, k, on, papers, cfg, setPiece, remove, onShow, showPri
         </>}
         <Field label={qtyLabel}><input inputMode="numeric" value={p.qty} onChange={(e) => setPiece(k, { qty: e.target.value })} placeholder="50" /></Field>
       </div>
-      <Field label="Papel"><select value={R.paper?.id} onChange={(e) => setPiece(k, { paper: e.target.value })}>{papers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+      <Field label="Papel" hint={p.paper === OTHER ? `Custo calculado como “${papers[0]?.name}”. Para cadastrar de vez, use “Papéis por folha”.` : ""}>
+        <select value={R.paper?.id} onChange={(e) => setPiece(k, { paper: e.target.value })}>
+          {papers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          <option value={OTHER}>Outro…</option>
+        </select>
+      </Field>
+      {p.paper === OTHER && <Field label="Qual papel?"><input value={p.paperName || ""} onChange={(e) => setPiece(k, { paperName: e.target.value })} placeholder="Ex.: papel perolado 250 g" /></Field>}
       {R.L && (R.L.per ? <p className="q-print-res">{R.L.per} por folha{R.sheets ? <> · <strong>{R.sheets} folha{R.sheets > 1 ? "s" : ""}</strong>{showPrice ? <> × {brl(R.each)} = <strong>{brl(R.price)}</strong></> : <> · custo {brl(R.mat)}</>}</> : ""}</p>
         : <p className="ad-alert">Não cabe na área de corte ({fmt(usableArea(cfg.sheet).w / 10, 1)} × {fmt(usableArea(cfg.sheet).h / 10, 1)} cm).</p>)}
     </div>
@@ -216,7 +225,7 @@ function Papelaria({ db, setToast, storeName }) {
 
   const title = f.title.trim() || (folha ? Q.items.filter((p) => p.sheets).map((p) => p.name || "Item").join(" + ") || "Papelaria por folha" : "Produto personalizado");
   const lines = folha
-    ? Q.items.filter((p) => p.sheets).map((p) => `• ${p.qty} × ${printDesc(p)} — ${brl(p.price)}`)
+    ? Q.items.filter((p) => p.sheets).map((p) => `• ${p.qty} × ${printDesc(p)}: ${brl(p.price)}`)
     : [`• ${Q.units} × ${title}${Q.units > 1 ? ` — ${brl(Q.total / Q.units)} cada` : ""}`];
   const msg = (q) => [`Olá${q.customer ? `, ${q.customer.trim()}` : ""}! 😊`, `Segue o orçamento${storeName ? ` da *${storeName}*` : ""}:`, "",
     ...q.lines, ...(q.details ? [q.details.trim()] : []), `*Total: ${brl(q.total)}*`, "", "Qualquer dúvida, estou à disposição."].join("\n");
