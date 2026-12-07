@@ -389,6 +389,12 @@ export function TabAvaliacoes({ s, set, prods, cats }) {
           <Field label="Palavra em destaque (aparece no fim do título)"><input value={r.highlight} maxLength={30} onChange={(e) => setR({ highlight: e.target.value })} /></Field>
           <StyleRow r={r} setR={setR} w="highlightWeight" f="highlightFont" />
         </Card>
+        <Card title="Quadro do Google" desc="Aparece ao lado dos comentários: nota, aviso de que as avaliações são verificadas no Google e o botão para o cliente avaliar. O botão “Nos avalie no Google” do topo passa para cá.">
+          <Toggle label="Mostrar o quadro do Google" checked={r.google?.on !== false} onChange={(v) => setR({ google: { ...r.google, on: v } })} />
+          <Field label="Nota no Google"><input value={r.google?.rating ?? "5,0"} maxLength={4} onChange={(e) => setR({ google: { ...r.google, rating: e.target.value } })} /></Field>
+          <Field label="Link para avaliar" hint="Vazio = usa o link “Nos avalie no Google” dos seus links"><input value={r.google?.reviewUrl ?? ""} placeholder="https://g.page/r/…/review" onChange={(e) => setR({ google: { ...r.google, reviewUrl: e.target.value } })} /></Field>
+          <Field label="Link para ver as avaliações" hint="Vazio = abre o seu perfil no Google"><input value={r.google?.viewUrl ?? ""} onChange={(e) => setR({ google: { ...r.google, viewUrl: e.target.value } })} /></Field>
+        </Card>
         <Card title="Avaliações dos clientes" desc="Cole aqui os elogios que chegam pelo WhatsApp, Instagram ou Google. Lembre de salvar no fim.">
           {items.length === 0 && <p className="ad-muted">Nenhuma avaliação ainda.</p>}
           {items.map((it, i) => (

@@ -3,7 +3,7 @@ import { logSearch } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { holidayToday } from "@/lib/holidays";
-import { brl, waLink, openStatus, hasPromo, productAvailable, DAYS, cssVars, hourLabel, saleBadge, paymentLists, hexToRgbArr } from "@/lib/data";
+import { brl, waLink, openStatus, hasPromo, productAvailable, DAYS, cssVars, hourLabel, saleBadge, paymentLists, hexToRgbArr, googleReview, isGoogleLink } from "@/lib/data";
 import { WaIcon, LinkIcon } from "./Icons";
 import CartButton from "./CartButton";
 
@@ -232,7 +232,9 @@ export default function Catalog({ settings: s, categories = [], products = [], p
         {(() => {
           const links = (s.links || []).filter((l) => l.url);
           const insta = links.find((l) => l.type === "instagram");
-          const others = links.filter((l) => l !== insta);
+          // com o quadro do Google nas avaliações, o botão "Nos avalie no Google" sai daqui e vai para lá
+          const gMoved = showReviews && googleReview(s).on;
+          const others = links.filter((l) => l !== insta && !(gMoved && isGoogleLink(l)));
           const policiesBtn = s.policies.text && (preview
             ? <span className="social-btn"><LinkIcon type="politicas" /> {s.policies.title || "Políticas da loja"}</span>
             : <Link className="social-btn" href="/politicas"><LinkIcon type="politicas" /> {s.policies.title || "Políticas da loja"}</Link>);
@@ -289,7 +291,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
         </section>
       )}
 
-      {showReviews && <Reviews r={s.reviews} items={reviews} />}
+      {showReviews && <Reviews r={s.reviews} items={reviews} g={googleReview(s)} />}
 
       {(s.hours.show || delivery.length > 0 || showPay) && (
         <section className="block info">
@@ -335,13 +337,14 @@ export default function Catalog({ settings: s, categories = [], products = [], p
 
 const rtStyle = (font, weight) => ({ fontFamily: font === "title" ? "var(--f-display), Georgia, serif" : "var(--f-body), system-ui, sans-serif", fontWeight: Number(weight) || 400 });
 
-function Reviews({ r, items }) {
+function Reviews({ r, items, g }) {
   const [cur, setCur] = useState(0);
   const ref = useRef(null);
   const onScroll = () => { const el = ref.current; if (el) setCur(Math.round(el.scrollLeft / el.clientWidth)); };
   const go = (i) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: "smooth" });
   return (
-    <section className="reviews">
+    <section className={`reviews${g?.on ? " with-google" : ""}`}>
+      <div className="reviews-main">
       <svg className="reviews-icon" viewBox="0 0 64 56" aria-hidden="true">
         <path d="M5 4h28a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H16l-7 6v-6H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="var(--accent)" stroke="var(--title)" strokeWidth="2" strokeLinejoin="round" />
         <path d="M19 11.5c0-2 2.6-3 4 -1 1.4-2 4-1 4 1 0 2.6-4 5-4 5s-4-2.4-4-5z" fill="#fff" />
@@ -362,6 +365,21 @@ function Reviews({ r, items }) {
         <div className="reviews-dots">
           {items.map((_, i) => <button key={i} aria-label={`Avaliação ${i + 1}`} className={i === cur ? "on" : ""} onClick={() => go(i)} />)}
         </div>
+      )}
+      </div>
+      {g?.on && (
+        <aside className="gbox">
+          <div className="gbox-score">
+            <strong>{g.rating}</strong>
+            <span className="gbox-stars" aria-label={`Nota ${g.rating} de 5`}>★★★★★</span>
+          </div>
+          <p className="gbox-head">Nota máxima no Google</p>
+          <p className="gbox-text">Todos esses comentários são avaliações reais de clientes, verificadas no Google.</p>
+          {g.view && <a className="gbox-link" href={g.view} target="_blank" rel="noreferrer">Ver as avaliações no Google ›</a>}
+          <hr />
+          <p className="gbox-text"><b>Já fez um pedido com a gente?</b> Conte como foi a sua experiência, vamos amar saber!</p>
+          <a className="btn gbox-btn" href={g.review} target="_blank" rel="noreferrer">★ Avaliar no Google</a>
+        </aside>
       )}
     </section>
   );
