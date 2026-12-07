@@ -383,7 +383,7 @@ function Papelaria({ db, setToast, storeName }) {
             </Card>
           ) : (
             <>
-              <Card title="1. Partes impressas" desc="Quantidade = total de peças a imprimir. Entram pelo custo da folha (papel + tinta, em Papéis por folha) + tempo de corte, com lucro.">
+              <Card title="1. Partes impressas" desc="Quantidade = total de peças a imprimir. Entram pelo custo interno de papel e tinta (não pelo preço da folha) + tempo de impressão e corte, com lucro.">
                 {f.prints.map((p, k) => <PieceForm key={k} p={p} R={Q.prints[k]} k={k} on={show === k} papers={papers} cfg={cfg} setPiece={setPiece} remove={removePiece} onShow={() => setShow(k)} qtyLabel="Quantidade de peças" />)}
                 <button className="ad-link" onClick={() => { set({ prints: [...f.prints, { ...PIECE }] }); setShow(f.prints.length); }}>+ Adicionar parte impressa</button>
               </Card>
@@ -446,7 +446,6 @@ function Papelaria({ db, setToast, storeName }) {
                   <div className="tot"><dt>Custo real</dt><dd>{brl(Q.cost)}</dd></div>
                   <div className={`tot ${Q.profit < 0 ? "neg" : ""}`}><dt>Lucro</dt><dd>{brl(Q.profit)} ({pct(Q.profitPct)})</dd></div>
                 </dl>
-                {Q.prints.some((p) => p.sheets && !p.sheetCost) && <p className="ad-alert q-small">Algum papel está sem custo cadastrado (papel e tinta) em “Papéis por folha”.</p>}
                 <p className="ad-muted q-small">O cliente vê só o preço. Folhas, custo e lucro ficam só para você.</p>
                 <div className="ad-row">
                   <button className="ad-btn" onClick={save} disabled={!ok}>Salvar orçamento</button>
@@ -701,8 +700,8 @@ function Papeis({ db, setDb, setToast }) {
   }
   const { hour, fixedHour } = rates(cfg);
   return (
-    <Card title="Papéis vendidos por folha" desc="Preço da folha avulsa que o cliente paga e o que você gasta em cada folha impressa (papel, tinta…)."
-      aside={<button className="ad-btn" onClick={() => setEdit({ name: "", price_sheet: 14, minutes_sheet: 5, items: [], active: true })}>+ Novo papel</button>}>
+    <Card title="Papéis vendidos por folha" desc="Nome do papel, preço da folha que você definiu e o tempo de impressão + corte. Desmarque “Disponível para orçamento” para tirar um papel da lista sem excluir."
+      aside={<button className="ad-btn" onClick={() => setEdit({ name: "", price_sheet: 14, minutes_sheet: 5, items: (papers[0]?.items || []).map((i) => ({ ...i })), active: true })}>+ Novo papel</button>}>
       {edit ? (
         <div className="q-form">
           <Field label="Nome"><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
@@ -711,8 +710,6 @@ function Papeis({ db, setDb, setToast }) {
             <Field label="Minutos por folha" hint="Impressão + corte de uma folha"><input inputMode="decimal" value={edit.minutes_sheet} onChange={(e) => setEdit({ ...edit, minutes_sheet: e.target.value })} /></Field>
           </div>
           <label className="ad-check"><input type="checkbox" checked={edit.active !== false} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Disponível para orçamento</label>
-          <h3 className="q-h3">Gasto por folha impressa</h3>
-          <ItemsEditor items={edit.items} setItems={(items) => setEdit({ ...edit, items })} insumos={insumos} />
           <div className="ad-row">
             <button className="ad-btn" onClick={() => save(edit)}>Salvar</button>
             <button className="ad-btn ghost" onClick={() => setEdit(null)}>Cancelar</button>
@@ -721,18 +718,15 @@ function Papeis({ db, setDb, setToast }) {
         </div>
       ) : (
         <div className="q-table">
-          <div className="q-tr q-th"><span>Papel</span><span>Preço da folha</span><span>Custo da folha</span><span>Lucro por folha</span></div>
-          {papers.map((p) => {
-            const m = itemsCost(p.items, insumos).total, t = (num(p.minutes_sheet) / 60) * (hour + fixedHour), cost = m + t, pr = num(p.price_sheet) - cost;
-            return (
-              <button key={p.id} className={`q-tr ${p.active ? "" : "off"}`} onClick={() => setEdit({ ...p, items: (p.items || []).map((i) => ({ ...i })) })}>
-                <span><strong>{p.name}</strong>{!p.active && <em className="q-note"> · indisponível</em>}</span>
-                <span data-l="Preço">{brl(p.price_sheet)}</span>
-                <span data-l="Custo">{brl(cost)} <small className="ad-muted">(material {brl(m)} + {fmt(p.minutes_sheet)} min)</small></span>
-                <span data-l="Lucro" className="q-profit">{brl(pr)} <small>({pct(num(p.price_sheet) ? (pr / num(p.price_sheet)) * 100 : 0)})</small></span>
-              </button>
-            );
-          })}
+          <div className="q-tr q-th"><span>Papel</span><span>Preço da folha</span><span>Impressão + corte</span><span>Situação</span></div>
+          {papers.map((p) => (
+            <button key={p.id} className={`q-tr ${p.active ? "" : "off"}`} onClick={() => setEdit({ ...p, items: (p.items || []).map((i) => ({ ...i })) })}>
+              <span><strong>{p.name}</strong></span>
+              <span data-l="Preço">{brl(p.price_sheet)}</span>
+              <span data-l="Tempo">{fmt(p.minutes_sheet)} min</span>
+              <span data-l="Situação">{p.active ? "Disponível" : "Indisponível"}</span>
+            </button>
+          ))}
         </div>
       )}
     </Card>
