@@ -10,8 +10,10 @@ export default function ArtGalleryList({ gals, unit = "modelo(s)", plain = false
     if (!grp) { grp = { name, items: [] }; groups.push(grp); }
     grp.items.push(g);
   }
-  // sem grupo vai para o fim
-  groups.sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1));
+  // grupos e galerias em ordem alfabética; sem grupo vai para o fim
+  const abc = (a, b) => String(a || "").localeCompare(String(b || ""), "pt-BR", { sensitivity: "base", numeric: true });
+  groups.sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1) || abc(a.name, b.name));
+  for (const g of groups) g.items.sort((a, b) => abc(a.title, b.title));
   const titled = !plain && groups.some((x) => x.name);
   return groups.map((grp) => (
     <div key={grp.name || "_"} className="art-group">
