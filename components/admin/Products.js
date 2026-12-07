@@ -651,7 +651,7 @@ function CustomSizeAdmin({ value: v, onChange }) {
           <Toggle label="Só tamanho personalizado" hint="Esconde as opções fixas. No catálogo aparece “a partir de” o preço de 1 folha." checked={!!v.only} onChange={(only) => onChange({ ...v, only })} />
         </div>
       )}
-      {v.on && <TiersAdmin tiers={v.tiers || []} onChange={(tiers) => onChange({ ...v, tiers })} />}
+      {v.on && <p className="ad-note">O preço por folha segue a tabela de faixas de Orçamentos → Custos e regras.</p>}
     </>
   );
 }
