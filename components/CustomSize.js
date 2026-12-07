@@ -23,7 +23,8 @@ export const customQuote = (cfg, v, tiers) => {
   const L = layout(cfg.sheet, w, h, round);
   if (!L.per) return { fits: false };
   const sheets = Math.ceil(qty / L.per);
-  const each = (tiers || []).length ? tierPrice(tiers, sheets) : num(cfg.paper.price);
+  const T = (cfg.tiers || []).length ? cfg.tiers : tiers || []; // tabela de Custos e regras; senão a do produto
+  const each = T.length ? tierPrice(T, sheets) : num(cfg.paper.price);
   return { fits: true, qty, sheets, per: L.per, each, price: sheets * each };
 };
 
@@ -35,7 +36,7 @@ export function useCustomCfg(paperId, on) {
     supabase.rpc("orc_public").then(({ data }) => {
       if (!data) return;
       const papers = data.papers || [];
-      setCfg({ sheet: data.sheet, paper: papers.find((x) => x.id === paperId) || papers[0] || null });
+      setCfg({ sheet: data.sheet, tiers: data.tiers || [], paper: papers.find((x) => x.id === paperId) || papers[0] || null });
     });
   }, [paperId, on]);
   return cfg;

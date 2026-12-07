@@ -1274,3 +1274,11 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .gside-score{margin:.3rem 0 1.2rem;font-size:.98rem}
 .gside-cta{margin:0 0 .8rem;font-size:.98rem;line-height:1.5}
 .gside-btn{display:inline-flex;justify-content:center;padding-left:1.6rem;padding-right:1.6rem}
+/* orçamento: dois modos (por folha / produto completo) e tabela de faixas */
+.q-modes{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:0 0 1rem;max-width:34rem}
+.q-modes button{border:1px solid var(--ad-line);background:#fff;border-radius:14px;padding:.7rem .8rem;font:inherit;cursor:pointer;color:inherit;display:flex;flex-direction:column;gap:.15rem;text-align:center}
+.q-modes button strong{font-size:.95rem}.q-modes button span{font-size:.78rem;opacity:.75}
+.q-modes button.on{background:var(--ad-brand);border-color:var(--ad-brand);color:#fff}
+.q-tiers{margin:.4rem 0 .8rem}
+.q-tier{display:flex;justify-content:space-between;gap:.6rem;font-size:.88rem;padding:.3rem .5rem;border-radius:8px}
+.q-tier.on{background:#FBF1D6;font-weight:600}
