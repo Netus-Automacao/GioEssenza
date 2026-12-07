@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
 import { formatPhone, waNumber } from "@/lib/sales";
+import { sendWa } from "@/lib/wa";
 import { Card } from "./ui";
 
 export const STATUS = {
@@ -46,7 +47,7 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
   function sendCompose(withMsg) {
     const { o, st, text } = compose;
     if (withMsg === "copy") { navigator.clipboard.writeText(text); setToast("Mensagem copiada"); }
-    else if (withMsg) window.open(`https://api.whatsapp.com/send?phone=${waNumber(o.phone)}&text=${encodeURIComponent(text)}`, "_blank");
+    else if (withMsg) sendWa(o.phone, text);
     if (st !== o.status) update(o, { status: st }, `Pedido: ${STATUS[st]}`);
     setCompose(null);
   }
@@ -164,7 +165,7 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
                       </select>
                       {o.status !== "novo" && <button className="ad-btn ghost" onClick={() => advance(o, o.status)}>Enviar mensagem ({STATUS[o.status].toLowerCase()})</button>}
                       <button className="ad-btn ghost" onClick={async () => { await navigator.clipboard.writeText(o.message); setToast("Pedido copiado"); }}>Copiar pedido</button>
-                      {o.phone && <a className="ad-btn ghost" href={`https://wa.me/${waNumber(o.phone)}`} target="_blank" rel="noreferrer">Conversar no WhatsApp</a>}
+                      {o.phone && <button className="ad-btn ghost" onClick={() => sendWa(o.phone)}>Conversar no WhatsApp</button>}
                       {o.status !== "cancelado" && <button className="ad-btn ghost danger" onClick={() => advance(o, "cancelado")}>Cancelar</button>}
                       <button className="ad-btn ghost danger" onClick={() => del(o)}>Excluir</button>
                     </div>

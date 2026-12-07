@@ -9,6 +9,7 @@ import {
   fmtDate, todayLocal, localDate, parseMoney, moneyInput, lineSubtotal, sumItems, round2, formatPhone, waNumber,
   receiptFromOrder, orderCode, STATUS_LABEL, norm,
 } from "@/lib/sales";
+import { sendWa } from "@/lib/wa";
 
 const EMPTY_ITEM = { description: "", qty: "1", unit: "", subtotal: "0,00" };
 const FIELD_LABEL = {
@@ -379,8 +380,7 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
         try { await navigator.share({ files: [file], text: msg }); setBusy(""); return; } catch (e) { if (e.name === "AbortError") { setBusy(""); return; } }
       }
       download(blob);
-      const n = waNumber(r.phone);
-      setWaLink(`https://api.whatsapp.com/send?${n ? `phone=${n}&` : ""}text=${encodeURIComponent(msg)}`);
+      setWaLink({ phone: r.phone, text: msg });
     } catch (e) { setToast("Erro ao gerar o PDF: " + e.message); }
     setBusy("");
   }
@@ -425,7 +425,7 @@ function Viewer({ r, docProps, onBack, onEdit, onChanged, setToast }) {
           PDF pronto. <button className="ad-btn" style={{ marginLeft: ".5rem" }} onClick={() => sharePrint(printFile).catch((e) => setToast("Erro: " + e.message))}>Escolher o app da impressora</button>
         </p>
       )}
-      {waLink && <p className="ad-alert" style={{ margin: "0 0 1rem" }}>PDF baixado. <a href={waLink} target="_blank" rel="noreferrer"><b>Abrir a conversa no WhatsApp</b></a> e anexe o arquivo.</p>}
+      {waLink && <p className="ad-alert" style={{ margin: "0 0 1rem" }}>PDF baixado. <button className="ad-link" onClick={() => sendWa(waLink.phone, waLink.text)}><b>Abrir a conversa no WhatsApp</b></button> e anexe o arquivo.</p>}
       {r.status === "cancelado" && r.cancel_reason && <p className="ad-note warn" style={{ marginBottom: "1rem" }}>Motivo do cancelamento: {r.cancel_reason}</p>}
       {cancelBox && (
         <div className="ad-modal crop" role="dialog" aria-label="Cancelar recibo">

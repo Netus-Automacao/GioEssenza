@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import WaChooser from "./WaChooser";
 import { supabase, getRemember, setRemember, recoveryAtLoad } from "@/lib/supabase";
 import { withDefaults } from "@/lib/data";
 import { TabGeral, TabIdentidade, TabBanner, TabCores, TabHorarios, TabEntrega, TabSobre, TabAvaliacoes, TabPoliticas, TabPagamento } from "./SettingsTabs";
@@ -192,6 +193,7 @@ function Dashboard({ initialTab }) {
         )}
       </main>
       {toast && <div className="ad-toast" role="status">{toast}</div>}
+      <WaChooser />
     </div>
   );
 }
