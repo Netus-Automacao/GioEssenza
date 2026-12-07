@@ -3,7 +3,7 @@ import { logSearch } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { holidayToday } from "@/lib/holidays";
-import { brl, waLink, openStatus, hasPromo, productAvailable, DAYS, cssVars, hourLabel, saleBadge, paymentLists, hexToRgbArr } from "@/lib/data";
+import { brl, waLink, openStatus, hasPromo, productAvailable, DAYS, cssVars, hourLabel, saleBadge, paymentLists, hexToRgbArr, googleReview, isGoogleLink } from "@/lib/data";
 import { WaIcon, LinkIcon } from "./Icons";
 import CartButton from "./CartButton";
 
@@ -232,7 +232,9 @@ export default function Catalog({ settings: s, categories = [], products = [], p
         {(() => {
           const links = (s.links || []).filter((l) => l.url);
           const insta = links.find((l) => l.type === "instagram");
-          const others = links.filter((l) => l !== insta);
+          // com o quadro do Google nas avaliações, o botão "Nos avalie no Google" sai daqui e vai para lá
+          const gMoved = showReviews && googleReview(s).on;
+          const others = links.filter((l) => l !== insta && !(gMoved && isGoogleLink(l)));
           const policiesBtn = s.policies.text && (preview
             ? <span className="social-btn"><LinkIcon type="politicas" /> {s.policies.title || "Políticas da loja"}</span>
             : <Link className="social-btn" href="/politicas"><LinkIcon type="politicas" /> {s.policies.title || "Políticas da loja"}</Link>);
@@ -289,7 +291,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
         </section>
       )}
 
-      {showReviews && <Reviews r={s.reviews} items={reviews} />}
+      {showReviews && <Reviews r={s.reviews} items={reviews} g={googleReview(s)} />}
 
       {(s.hours.show || delivery.length > 0 || showPay) && (
         <section className="block info">
@@ -335,13 +337,14 @@ export default function Catalog({ settings: s, categories = [], products = [], p
 
 const rtStyle = (font, weight) => ({ fontFamily: font === "title" ? "var(--f-display), Georgia, serif" : "var(--f-body), system-ui, sans-serif", fontWeight: Number(weight) || 400 });
 
-function Reviews({ r, items }) {
+function Reviews({ r, items, g }) {
   const [cur, setCur] = useState(0);
   const ref = useRef(null);
   const onScroll = () => { const el = ref.current; if (el) setCur(Math.round(el.scrollLeft / el.clientWidth)); };
   const go = (i) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: "smooth" });
   return (
-    <section className="reviews">
+    <section className={`reviews${g?.on ? " with-google" : ""}`}>
+      <div className="reviews-head">
       <svg className="reviews-icon" viewBox="0 0 64 56" aria-hidden="true">
         <path d="M5 4h28a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H16l-7 6v-6H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="var(--accent)" stroke="var(--title)" strokeWidth="2" strokeLinejoin="round" />
         <path d="M19 11.5c0-2 2.6-3 4 -1 1.4-2 4-1 4 1 0 2.6-4 5-4 5s-4-2.4-4-5z" fill="#fff" />
@@ -350,11 +353,13 @@ function Reviews({ r, items }) {
         <path d="M41.6 29.4q1-1 2 0M45.4 29.4q1-1 2 0M42 32.4q2.5 2 5 0" fill="none" stroke="var(--title)" strokeWidth="1.3" strokeLinecap="round" />
       </svg>
       <p className="reviews-title" role="heading" aria-level="2"><span style={rtStyle(r.titleFont, r.titleWeight)}>{r.title}</span> {r.highlight && <span style={rtStyle(r.highlightFont, r.highlightWeight)}>{r.highlight}</span>}</p>
+      </div>
       <div className="reviews-track" ref={ref} onScroll={onScroll}>
         {items.map((it, i) => (
           <article key={i} className="review-card">
             <h3>{it.name}</h3>
             {it.text.split("\n").filter(Boolean).map((l, j) => <p key={j}>{l}</p>)}
+            {g?.on && <span className="review-verified">✓ Avaliação verificada no Google</span>}
           </article>
         ))}
       </div>
@@ -362,6 +367,14 @@ function Reviews({ r, items }) {
         <div className="reviews-dots">
           {items.map((_, i) => <button key={i} aria-label={`Avaliação ${i + 1}`} className={i === cur ? "on" : ""} onClick={() => go(i)} />)}
         </div>
+      )}
+      {g?.on && (
+        <aside className="gside">
+          <span className="gside-stars" aria-hidden="true">★★★★★</span>
+          <p className="gside-score"><b>5 estrelas</b><br />Nota máxima no Google</p>
+          <p className="gside-cta">Já fez um pedido com a gente?<br /><b>Nos avalie no Google!</b></p>
+          <a className="btn gside-btn" href={g.review} target="_blank" rel="noreferrer">★ Avaliar no Google</a>
+        </aside>
       )}
     </section>
   );
