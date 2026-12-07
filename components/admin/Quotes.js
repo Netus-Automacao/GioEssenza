@@ -153,9 +153,20 @@ function calcQuote(f, db) {
     each: units ? total / units : 0, profit: total - cost, profitPct: total > 0 ? ((total - cost) / total) * 100 : 0 };
 }
 
-// mensagem do orçamento para o WhatsApp: um bloco por item, valor total e aviso do pagamento
-export function quoteMsg(q, storeName = "") {
-  const out = [`Olá${q.customer ? `, ${String(q.customer).trim().split(/\s+/)[0]}` : ""}! 😊`, `Segue o orçamento${storeName ? ` da *${storeName}*` : ""} para sua análise:`, ""];
+// textos editáveis da mensagem (Custos e regras → Mensagem do orçamento); {nome} = primeiro nome do cliente, {loja} = nome da loja
+export const QUOTE_MSG = {
+  open: "Olá, {nome}! 😊\nSegue o orçamento da *{loja}* para sua análise:",
+  close: "Para confirmar o pedido, é necessário efetuar o pagamento.",
+  bye: "Qualquer dúvida, estou à disposição. 💚",
+};
+const fillMsg = (t, nome, loja) => String(t || "").replace(/,?\s*\{nome\}/g, (m) => (nome ? m.replace("{nome}", nome) : "")).replaceAll("{loja}", loja || "").trim();
+
+// mensagem do orçamento para o WhatsApp: abertura, um bloco por item, valor total, fechamento e despedida
+export function quoteMsg(q, storeName = "", tpl = {}) {
+  const T = { ...QUOTE_MSG, ...Object.fromEntries(Object.entries(tpl || {}).filter(([, v]) => v != null)) };
+  const nome = q.customer ? String(q.customer).trim().split(/\s+/)[0] : "";
+  const out = [];
+  if (fillMsg(T.open, nome, storeName)) out.push(fillMsg(T.open, nome, storeName), "");
   (q.items || []).forEach((it, i) => {
     out.push(`*Item ${i + 1}*`, `Produto: *${it.product}*`);
     if (it.size) out.push(`Tamanho: ${it.size}`);
@@ -166,7 +177,9 @@ export function quoteMsg(q, storeName = "") {
     out.push(`Valor: ${brl(it.value)}`, "");
   });
   if (q.details?.trim()) out.push(`Observações: ${q.details.trim()}`, "");
-  out.push(`*Valor total: ${brl(q.total)}*`, "", "Para confirmar o pedido, é necessário efetuar o pagamento.", "Qualquer dúvida, estou à disposição. 💚");
+  out.push(`*Valor total: ${brl(q.total)}*`);
+  const end = [fillMsg(T.close, nome, storeName), fillMsg(T.bye, nome, storeName)].filter(Boolean);
+  if (end.length) out.push("", ...end);
   return out.join("\n");
 }
 // resultado do cálculo → itens (produto, tamanho, quantidade, papel, valor), um por item/peça
@@ -214,7 +227,7 @@ function ApproveQuote({ q, db, onClose, onDone, setToast, storeName }) {
       lines: [it.size && `Tamanho: ${it.size}`, it.paper && `Papel: ${it.paper}`, ...(it.specs || [])].filter(Boolean), ...(it.meta ? { meta: it.meta } : {}) }));
     const row = { customer: d.customer.trim(), phone: digits ? (digits.length <= 11 ? "55" + digits : digits) : "", items, total,
       delivery: d.delivery, payment: d.payment, condition: d.condition, wanted_date: d.wanted_date || null, doubts: d.info.trim(), theme: "",
-      status: "novo", source: "manual", notes: `Criado a partir do orçamento nº ${q.number}.`, message: quoteMsg({ ...m, customer: d.customer, details: d.info }, storeName) };
+      status: "novo", source: "manual", notes: `Criado a partir do orçamento nº ${q.number}.`, message: quoteMsg({ ...m, customer: d.customer, details: d.info }, storeName, db.cfg.quoteMsg) };
     setBusy(true);
     const { data, error } = await supabase.from("orders").insert(row).select().single();
     if (error) { setBusy(false); return setToast("Não foi possível criar o pedido: " + error.message); }
@@ -329,7 +342,7 @@ function Papelaria({ db, setToast, storeName }) {
   const title = f.title.trim() || (folha ? Q.items.filter((p) => p.sheets).map((p) => p.name || "Item").join(" + ") || "Papelaria por folha" : "Produto personalizado");
   // itens do orçamento (mensagem ao cliente e pedido): produto, tamanho, quantidade, papel e valor
   const msgItems = quoteItems(Q, title);
-  const sendQuote = (q) => sendWa(q.phone, quoteMsg(q, storeName));
+  const sendQuote = (q) => sendWa(q.phone, quoteMsg(q, storeName, cfg.quoteMsg));
   const current = { customer: f.customer, phone: f.phone, items: msgItems, details: f.details, total: Q.total };
   const [approving, setApproving] = useState(null); // orçamento salvo virando pedido
 
@@ -735,7 +748,7 @@ function Papeis({ db, setDb, setToast }) {
 }
 
 /* ---------- custos e regras ---------- */
-function Regras({ db, setDb, setToast }) {
+function Regras({ db, setDb, setToast, storeName }) {
   const [c, setC] = useState(() => JSON.parse(JSON.stringify(db.cfg)));
   const set = (o) => setC((x) => ({ ...x, ...o }));
   const setS = (o) => setC((x) => ({ ...x, sheet: { ...x.sheet, ...o } }));
@@ -783,6 +796,15 @@ function Regras({ db, setDb, setToast }) {
           <Field label="Preparo por orçamento de papelaria (min)" hint="Arte, montagem do arquivo no Silhouette…"><input inputMode="decimal" value={c.prepMinutes} onChange={(e) => set({ prepMinutes: e.target.value })} /></Field>
           <Field label="Perda padrão dos materiais (%)" hint="Folhas que estragam, sobras de corte. Cada insumo pode ter a sua perda (aba Insumos)."><input inputMode="decimal" value={c.loss} onChange={(e) => set({ loss: e.target.value })} /></Field>
         </div>
+      </Card>
+      <Card title="Mensagem do orçamento" desc="Textos da mensagem que vai para o cliente no WhatsApp. Os itens e o valor total entram sozinhos entre a abertura e o fechamento. Use {nome} para o primeiro nome do cliente e {loja} para o nome da loja; *texto* fica em negrito no WhatsApp. Deixe um campo vazio para não usar.">
+        {[["open", "Abertura", 3], ["close", "Fechamento", 2], ["bye", "Despedida", 2]].map(([k, l, rows]) => (
+          <Field key={k} label={l}><textarea rows={rows} value={c.quoteMsg?.[k] ?? QUOTE_MSG[k]} onChange={(e) => set({ quoteMsg: { ...QUOTE_MSG, ...(c.quoteMsg || {}), [k]: e.target.value } })} /></Field>
+        ))}
+        <details className="q-msg-prev"><summary>Ver exemplo da mensagem</summary>
+          <pre>{quoteMsg({ customer: "Maria Silva", total: 58, items: [{ product: "Adesivo redondo", size: "5 cm de diâmetro", qty: 50, paper: "Papel fotográfico adesivo 130 g", value: 38 }, { product: "Tag", size: "6 × 3 cm", qty: 40, paper: "Papel fotográfico adesivo 130 g", value: 20 }] }, storeName, c.quoteMsg)}</pre>
+        </details>
+        <button className="ad-link" onClick={() => set({ quoteMsg: { ...QUOTE_MSG } })}>Voltar aos textos padrão</button>
       </Card>
       <Card title="Tabela de faixas por folha (cartão, tag, adesivo)" desc="A partir de quantas folhas vale cada preço. O preço da faixa vale para todas as folhas do item. Usada no site (tamanho personalizado) e no orçamento “Por folha”.">
         {(c.sheetTiers || []).map((t, k) => (
