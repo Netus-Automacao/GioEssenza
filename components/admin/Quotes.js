@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { brl, withDefaults, paymentLists } from "@/lib/data";
 import { withTopo } from "@/lib/topo";
 import { formatPhone, waNumber, orderCode } from "@/lib/sales";
+import { sendWa } from "@/lib/wa";
 import { Card, Field } from "./ui";
 import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea, markZone, DEFAULT_CONFIG, cleanTiers, tierPrice, tierIndex, tierLabel } from "@/lib/orc";
 
@@ -328,7 +329,7 @@ function Papelaria({ db, setToast, storeName }) {
   const title = f.title.trim() || (folha ? Q.items.filter((p) => p.sheets).map((p) => p.name || "Item").join(" + ") || "Papelaria por folha" : "Produto personalizado");
   // itens do orçamento (mensagem ao cliente e pedido): produto, tamanho, quantidade, papel e valor
   const msgItems = quoteItems(Q, title);
-  const waUrl = (q) => `https://wa.me/${waNumber(q.phone)}?text=${encodeURIComponent(quoteMsg(q, storeName))}`;
+  const sendQuote = (q) => sendWa(q.phone, quoteMsg(q, storeName));
   const current = { customer: f.customer, phone: f.phone, items: msgItems, details: f.details, total: Q.total };
   const [approving, setApproving] = useState(null); // orçamento salvo virando pedido
 
@@ -449,7 +450,7 @@ function Papelaria({ db, setToast, storeName }) {
                 <p className="ad-muted q-small">O cliente vê só o preço. Folhas, custo e lucro ficam só para você.</p>
                 <div className="ad-row">
                   <button className="ad-btn" onClick={save} disabled={!ok}>Salvar orçamento</button>
-                  <a className="ad-btn ghost" href={waUrl(current)} target="_blank" rel="noopener noreferrer">Enviar pelo WhatsApp</a>
+                  <button className="ad-btn ghost" onClick={() => sendQuote(current)}>Enviar pelo WhatsApp</button>
                   <button className="ad-btn ghost" onClick={() => { setF({ ...clone(EMPTY), mode: f.mode }); setShow(0); }}>Limpar</button>
                 </div>
               </>}
@@ -472,7 +473,7 @@ function Papelaria({ db, setToast, storeName }) {
                   {q.data?.form && <button className="ad-btn ghost sm" onClick={() => open(q)}>Abrir</button>}
                   {q.data?.order_number ? <span className="ad-tag ok">✓ Virou o pedido {orderCode(q.data.order_number)}</span>
                     : <button className="ad-btn sm" onClick={() => { setApproving(q); setTimeout(() => document.querySelector(".q-approve")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}>Aprovado pelo cliente</button>}
-                  <a className="ad-btn ghost sm" href={waUrl(savedMsg(q, db))} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                  <button className="ad-btn ghost sm" onClick={() => sendQuote(savedMsg(q, db))}>WhatsApp</button>
                   <button className="ad-btn ghost sm danger" onClick={() => del(q)}>Excluir</button>
                 </div>
               </li>

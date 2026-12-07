@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Catalog from "@/components/Catalog";
 import { DAYS, contrast, cssVars, FONTS, BODY_FONTS, WEIGHT_LABEL, fontsHref, fontFaceCss, titleFamily, bodyFamily } from "@/lib/data";
 import { formatPhone } from "@/lib/sales";
+import { getWaApp, setWaApp, isAndroid } from "@/lib/wa";
 import { uploadFont, uploadImage } from "@/lib/supabase";
 import Cropper from "./Cropper";
 import { Toggle, Field, ColorField, ImagePicker, Card } from "./ui";
@@ -80,6 +81,7 @@ export function TabIdentidade({ s, set, save, setToast, prods, cats }) {
           <Field label="WhatsApp para pedidos" hint={digits.length < 10 ? "Digite com o DDD. Exemplo: (41) 98715-2125." : "Os pedidos do site vão para este WhatsApp."}>
             <input inputMode="tel" value={s.whatsapp} placeholder="(41) 99999-9999" onChange={(e) => set({ whatsapp: e.target.value.replace(/[^\d+ ()-]/g, "") })} onBlur={(e) => set({ whatsapp: formatPhone(e.target.value) })} />
           </Field>
+          <WaAppPref />
           <Field label="Endereço da loja" hint="Aparece no rodapé do site, com link para abrir no mapa. Ex.: Rua das Flores, 123 – Centro, Curitiba – PR">
             <input value={s.address || ""} maxLength={200} onChange={(e) => set({ address: e.target.value })} />
           </Field>
@@ -516,3 +518,21 @@ function AboutPhoto({ a, onSave }) {
     </div>
   );
 }
+
+// Qual WhatsApp abre ao enviar mensagens do painel (orçamento, pedidos, recibo) — vale só para este celular
+function WaAppPref() {
+  const [v, setV] = useState("");
+  const [android, setAndroid] = useState(false);
+  useEffect(() => { setV(getWaApp()); setAndroid(isAndroid()); }, []);
+  if (!android) return null;
+  return (
+    <Field label="Neste celular, enviar mensagens do painel pelo" hint="Orçamentos, pedidos e recibos. A escolha vale só para este aparelho.">
+      <select value={v} onChange={(e) => { setV(e.target.value); setWaApp(e.target.value); }}>
+        <option value="">Perguntar sempre</option>
+        <option value="business">WhatsApp Business (ateliê)</option>
+        <option value="personal">WhatsApp pessoal</option>
+      </select>
+    </Field>
+  );
+}
+
