@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Catalog from "@/components/Catalog";
 import { DAYS, contrast, cssVars, FONTS, BODY_FONTS, WEIGHT_LABEL, fontsHref, fontFaceCss, titleFamily, bodyFamily } from "@/lib/data";
+import { formatPhone } from "@/lib/sales";
 import { uploadFont, uploadImage } from "@/lib/supabase";
 import Cropper from "./Cropper";
 import { Toggle, Field, ColorField, ImagePicker, Card } from "./ui";
@@ -76,8 +77,8 @@ export function TabIdentidade({ s, set, save, setToast, prods, cats }) {
             <Field label="Nome da loja"><input value={s.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} /></Field>
             <Field label="Slogan"><input value={s.slogan} onChange={(e) => set({ slogan: e.target.value })} maxLength={80} /></Field>
           </div>
-          <Field label="WhatsApp para pedidos" hint={digits.length < 12 ? "Inclua o código do país e o DDD. Exemplo: 5541987152125." : `Os pedidos vão para +${digits}.`}>
-            <input inputMode="tel" value={s.whatsapp} onChange={(e) => set({ whatsapp: e.target.value.replace(/[^\d+ ()-]/g, "") })} />
+          <Field label="WhatsApp para pedidos" hint={digits.length < 10 ? "Digite com o DDD. Exemplo: (41) 98715-2125." : "Os pedidos do site vão para este WhatsApp."}>
+            <input inputMode="tel" value={s.whatsapp} placeholder="(41) 99999-9999" onChange={(e) => set({ whatsapp: e.target.value.replace(/[^\d+ ()-]/g, "") })} onBlur={(e) => set({ whatsapp: formatPhone(e.target.value) })} />
           </Field>
           <Field label="Endereço da loja" hint="Aparece no rodapé do site, com link para abrir no mapa. Ex.: Rua das Flores, 123 – Centro, Curitiba – PR">
             <input value={s.address || ""} maxLength={200} onChange={(e) => set({ address: e.target.value })} />

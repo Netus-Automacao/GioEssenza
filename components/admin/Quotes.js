@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl } from "@/lib/data";
 import { withTopo } from "@/lib/topo";
+import { formatPhone } from "@/lib/sales";
 import { Card, Field } from "./ui";
 import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea, markZone, DEFAULT_CONFIG, cleanTiers, tierPrice, tierIndex, tierLabel } from "@/lib/orc";
 
@@ -275,7 +276,7 @@ function Papelaria({ db, setToast, storeName }) {
             )}
             <div className="ad-grid2">
               <Field label="Cliente (opcional)"><input value={f.customer} onChange={(e) => set({ customer: e.target.value })} /></Field>
-              <Field label="WhatsApp (opcional)"><input inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="(41) 99999-9999" /></Field>
+              <Field label="WhatsApp (opcional)"><input inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} onBlur={(e) => set({ phone: formatPhone(e.target.value) })} placeholder="(41) 99999-9999" /></Field>
             </div>
             <Field label="Detalhes para o cliente (opcional)"><input value={f.details} onChange={(e) => set({ details: e.target.value })} placeholder="Ex.: tema safári, com nome" /></Field>
           </Card>

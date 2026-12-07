@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { brl, titleFamily, bodyFamily } from "@/lib/data";
-import { fmtDate, orderCode, parseMoney } from "@/lib/sales";
+import { fmtDate, orderCode, parseMoney, formatPhone } from "@/lib/sales";
 
 // Folha A4 em pixels CSS (96 dpi): 210 × 297 mm
 export const PAGE_W = 794;
@@ -52,7 +52,7 @@ function Header({ r, logo, first, colors }) {
         <div>
           <span className="rc-label">Cliente</span>
           <strong className="rc-client">{r.customer || "—"}</strong>
-          {r.phone?.trim() && <span className="rc-line rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{r.phone}</span>}
+          {r.phone?.trim() && <span className="rc-line rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{formatPhone(r.phone)}</span>}
         </div>
         <dl className="rc-meta">
           <div className="rc-num"><dt>Número</dt><dd>{r.number || "a gerar"}</dd></div>
@@ -94,7 +94,7 @@ function Tail({ r, company, colors }) {
         <div className="rc-company">
           <p className="rc-nowrap"><b>{brandLine}</b></p>
           {c.address && <p>{splitCity(c.address)}</p>}
-          {c.whatsapp && <p className="rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{c.whatsapp}</p>}
+          {c.whatsapp && <p className="rc-ico-line"><RoundIcon type="whatsapp" colors={colors} />{formatPhone(c.whatsapp)}</p>}
           {c.instagram && <p className="rc-ico-line"><RoundIcon type="instagram" colors={colors} />{handle(c.instagram)}</p>}
         </div>
         <div className="rc-sign">
