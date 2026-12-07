@@ -4,7 +4,7 @@
    e os ícones são imagens, gravados em alta resolução e sem compressão com perda.
    O layout reproduz o recibo da tela (mesmas medidas, em px de uma folha A4 de 794 × 1123). */
 import { brl } from "@/lib/data";
-import { fmtDate, orderCode, parseMoney } from "@/lib/sales";
+import { fmtDate, orderCode, parseMoney, formatPhone } from "@/lib/sales";
 
 const W = 794, H = 1123, BOTTOM = 76, LIMIT = H - BOTTOM;
 // px → pt: o desenho é feito em "px" de uma folha A4 e reduzido por igual para A5
@@ -244,7 +244,7 @@ export async function buildVectorPdf(o) {
       font(TF, 700, 11.5, TITLE); text("CLIENTE", INFO_X, ly + LH(11.5) / 2, { cs: 11.5 * 0.2 }); ly += LH(11.5) + 6;
       font(TF, 600, 21, INK);
       clientLines.forEach((l) => { text(l, INFO_X, ly + 21 * 1.25 / 2); ly += 21 * 1.25; });
-      if (r.phone?.trim()) { ly += 6; icon("whatsapp", INFO_X, ly); font(BF, 400, 14, INK); text(r.phone.trim(), INFO_X + 30, ly + 11); }
+      if (r.phone?.trim()) { ly += 6; icon("whatsapp", INFO_X, ly); font(BF, 400, 14, INK); text(formatPhone(r.phone.trim()), INFO_X + 30, ly + 11); }
       // número e datas
       let my = 264;
       vline(META_X, my, my + rightH, LINE);
@@ -314,7 +314,7 @@ export async function buildVectorPdf(o) {
       font(BF, 400, 12.5, INK);
       addrLines.forEach((l) => { text(l, CO_X, cy2 + L125 / 2); cy2 += L125; });
       if (addrLines.length) cy2 += 4;
-      if (c.whatsapp) { cy2 += 6; icon("whatsapp", CO_X, cy2); text(c.whatsapp, CO_X + 30, cy2 + 11); cy2 += 22 + 4; }
+      if (c.whatsapp) { cy2 += 6; icon("whatsapp", CO_X, cy2); text(formatPhone(c.whatsapp), CO_X + 30, cy2 + 11); cy2 += 22 + 4; }
       if (c.instagram) { cy2 += 6; icon("instagram", CO_X, cy2); text(handle(c.instagram), CO_X + 30, cy2 + 11); cy2 += 22 + 4; }
       let sy = bottom - signH + 74 + 2 + 6;
       hline(SG_C - 125, SG_C + 125, sy + 0.5, "#9AA08C"); sy += 1 + 6 + 2;

@@ -167,7 +167,7 @@ function ReceiptConfig({ cfg, onSave }) {
   const F = [["name", "Nome da empresa"], ["slogan", "Slogan"], ["owner", "Responsável"], ["address", "Endereço"], ["whatsapp", "WhatsApp"], ["instagram", "Instagram"]];
   return (
     <>
-      <div className="ad-grid2">{F.map(([k, l]) => <Field key={k} label={l}><input value={d.company[k] || ""} onChange={(e) => set(k, e.target.value)} /></Field>)}</div>
+      <div className="ad-grid2">{F.map(([k, l]) => <Field key={k} label={l}><input value={d.company[k] || ""} inputMode={k === "whatsapp" ? "tel" : undefined} placeholder={k === "whatsapp" ? "(41) 99999-9999" : undefined} onChange={(e) => set(k, e.target.value)} onBlur={k === "whatsapp" ? (e) => set(k, formatPhone(e.target.value)) : undefined} /></Field>)}</div>
       <div className="ad-row end"><button className="ad-btn" onClick={() => onSave(d)}>Salvar dados do recibo</button></div>
     </>
   );
