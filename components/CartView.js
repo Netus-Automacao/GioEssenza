@@ -117,11 +117,11 @@ export default function CartView({ settings: s }) {
             </ul>
             <fieldset className="pick">
               <legend>Nome e sobrenome</legend>
-              <input className="opt-input" value={name} maxLength={100} autoComplete="name" placeholder="Seu nome completo" onChange={(e) => { setName(e.target.value); setErr(""); }} />
+              <input className="opt-input" value={name} maxLength={100} name="pedido-cliente" autoComplete="off" autoCorrect="off" data-lpignore="true" data-form-type="other" placeholder="Seu nome completo" onChange={(e) => { setName(e.target.value); setErr(""); }} />
             </fieldset>
             <fieldset className="pick">
               <legend>Seu WhatsApp</legend>
-              <input className="opt-input" type="tel" inputMode="tel" autoComplete="tel" value={phone} maxLength={20} placeholder="(41) 99999-9999"
+              <input className="opt-input" type="text" inputMode="tel" name="pedido-contato" autoComplete="off" data-lpignore="true" data-form-type="other" value={phone} maxLength={20} placeholder="(41) 99999-9999"
                 onChange={(e) => { setPhone(e.target.value); setErr(""); }}
                 onBlur={(e) => { const d = phoneDigits(e.target.value); if (d.length === 10 || d.length === 11) setPhone(fmtPhone(d)); }} />
             </fieldset>
