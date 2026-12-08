@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ART_FOLDERS } from "@/lib/artFolders";
 import { uploadVideo, supabase, uploadImage } from "@/lib/supabase";
-import { brl, hasPromo, saleBadge, DEFAULT_IMPORTANT } from "@/lib/data";
+import { brl, hasPromo, saleBadge, DEFAULT_IMPORTANT, LAM_TIPOS } from "@/lib/data";
 import ProductView from "@/components/ProductView";
 import Cropper from "./Cropper";
 import { Toggle, Field, Card } from "./ui";
@@ -225,7 +225,7 @@ function Specs({ value, onChange }) {
           </Field>
           {sp.laminacao?.has === "sim" && (
             <Field label="Tipo">
-              <select value={sp.laminacao?.tipo || "brilho"} onChange={(e) => set("laminacao", { tipo: e.target.value })}><option value="brilho">Brilho comum</option><option value="soft">Fosca soft touch</option></select>
+              <select value={LAM_TIPOS[sp.laminacao?.tipo] ? sp.laminacao.tipo : "fosca"} onChange={(e) => set("laminacao", { tipo: e.target.value })}>{Object.entries(LAM_TIPOS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             </Field>
           )}
         </div>
