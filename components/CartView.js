@@ -27,6 +27,7 @@ export default function CartView({ settings: s }) {
   const [info, setInfo] = useState(""); // informação adicional (opcional)
   const [sent, setSent] = useState(false);
   const total = (items || []).reduce((a, x) => a + x.price * x.qty, 0);
+  const confirmN = (items || []).filter((x) => x.to_confirm).length; // itens com valor a confirmar (topo em outro tamanho)
   const wa = s.whatsapp_enabled && s.whatsapp;
 
   const [err, setErr] = useState("");
@@ -50,9 +51,9 @@ export default function CartView({ settings: s }) {
         const t = l.replace(/::/g, ":"); const i2 = t.indexOf(":");
         out.push(i2 > 0 ? `• *${t.slice(0, i2).trim()}:* ${t.slice(i2 + 1).trim()}` : `• ${t}`);
       });
-      out.push(x.qty > 1 ? `• *Valor:* ${brl(x.price)} cada (subtotal ${brl(x.price * x.qty)})` : `• *Valor:* ${brl(x.price)}`, "");
+      out.push(x.to_confirm ? "• *Valor:* a confirmar pelo WhatsApp" : x.qty > 1 ? `• *Valor:* ${brl(x.price)} cada (subtotal ${brl(x.price * x.qty)})` : `• *Valor:* ${brl(x.price)}`, "");
     });
-    out.push(L, `*VALOR TOTAL: ${brl(total)}*`, "");
+    out.push(L, confirmN ? `*VALOR TOTAL: ${total > 0 ? `${brl(total)} + ` : ""}${confirmN > 1 ? "itens" : "item"} a confirmar*` : `*VALOR TOTAL: ${brl(total)}*`, "");
     if (mode) out.push(`• *Recebimento:* ${mode}`);
     if (method) out.push(`• *Pagamento:* ${method}`);
     if (pay.conditions.length) out.push(`• *Condição:* ${pay.conditions.join(" ou ")}`);
@@ -65,7 +66,7 @@ export default function CartView({ settings: s }) {
     const order = {
       customer: name.trim(), phone: "55" + digits, total, delivery: mode, payment: method, condition: pay.conditions.join(" ou "),
       wanted_date: date || null, theme: "", doubts: info.trim(), message,
-      items: items.map((x) => ({ id: x.id, name: x.name, qty: x.qty, price: x.price, lines: x.lines, photo: x.photo, label: saleLabel(x, x.qty), ...(x.meta ? { meta: { ...x.meta, sheets: x.meta.sheets * x.qty } } : {}) })),
+      items: items.map((x) => ({ id: x.id, name: x.name, qty: x.qty, price: x.price, lines: x.lines, photo: x.photo, label: saleLabel(x, x.qty), ...(x.to_confirm ? { to_confirm: true } : {}), ...(x.meta ? { meta: { ...x.meta, sheets: x.meta.sheets * x.qty } } : {}) })),
     };
     // client_ref: identificador único deste envio; o banco recusa o mesmo envio duas vezes
     const ref = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : null;
@@ -108,7 +109,7 @@ export default function CartView({ settings: s }) {
                         <span>{x.qty}</span>
                         <button onClick={() => setQty(x.key, x.qty + 1)} disabled={x.max != null && x.qty >= x.max} aria-label="Aumentar">+</button>
                       </div>
-                      <strong>{brl(x.price * x.qty)}</strong>
+                      <strong>{x.to_confirm ? "Valor a confirmar" : brl(x.price * x.qty)}</strong>
                     </div>
                     <button className="link-btn" onClick={() => removeItem(x.key)}>Remover</button>
                   </div>
@@ -161,7 +162,8 @@ export default function CartView({ settings: s }) {
               <legend>Informação adicional <em>(opcional)</em></legend>
               <textarea className="opt-input" rows={3} maxLength={600} value={info} onChange={(e) => setInfo(e.target.value)} aria-label="Informação adicional" />
             </fieldset>
-            <div className="cart-total"><span>Total dos produtos</span><strong>{brl(total)}</strong></div>
+            <div className="cart-total"><span>Total dos produtos</span><strong>{brl(total)}{confirmN > 0 && " + a confirmar"}</strong></div>
+            {confirmN > 0 && <p className="hint">O valor do topo em outro tamanho será confirmado pelo WhatsApp.</p>}
             <p className="hint">O pedido é confirmado no atendimento pelo WhatsApp.</p>
             {err && <p className="err" role="alert">{err}</p>}
             {wa && <button className="btn block" onClick={send}><WaIcon /> Enviar pedido pelo WhatsApp</button>}
