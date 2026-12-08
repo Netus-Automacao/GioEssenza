@@ -138,7 +138,7 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
                         <span>Quantidade: {it.label}</span>
                         {it.lines.filter((l) => !/^Kit:/.test(l)).map((l, j) => <span key={j}>{l.replace(/::/g, ":")}</span>)}
                         {it.meta?.sheets > 0 && <span className="ad-meta">🖨 {it.meta.sheets} folha{it.meta.sheets > 1 ? "s" : ""}{it.meta.paper ? ` de ${it.meta.paper}` : ""} ({it.meta.per} por folha) — só você vê</span>}
-                        <span>Valor: {brl(it.price * it.qty)}</span>
+                        <span>Valor: {it.to_confirm && !it.price ? "a confirmar (combinar pelo WhatsApp)" : brl(it.price * it.qty)}</span>
                       </div>
                     ))}
                     <dl className="ad-order-info">

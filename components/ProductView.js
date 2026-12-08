@@ -91,6 +91,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
 
   const basePrice = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
   const topoVal = isTopo && topoCfg ? topoPrice(topoCfg, tv) : null;
+  const toConfirm = isTopo && tv.size === "outro"; // valor a confirmar pelo WhatsApp
   const price = isTopo ? topoVal ?? 0 : csSel ? (csQ?.fits ? csQ.price : 0) : basePrice;
   const setTopo = (o) => { setTv((x) => ({ ...x, ...o })); setErr(""); setAdded(false); };
   const max = maxQty(p, sel);
@@ -128,7 +129,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const path = tv.photo.split("/referencias/")[1];
     lines.unshift(`Foto de referência: ${path ? `${window.location.origin}/ref/${path}` : tv.photo}`);
     const key = JSON.stringify([p.id, lines]);
-    addToCart({ key, id: p.id, name: p.name, photo: tv.photo || p.photos?.[0] || null, qty, max, price, lines, sale_type: "unit", kit_qty: null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: "" });
+    addToCart({ key, id: p.id, name: p.name, photo: tv.photo || p.photos?.[0] || null, qty, max, price: z ? price : 0, lines, sale_type: "unit", kit_qty: null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: "", ...(z ? {} : { to_confirm: true }) });
     setAdded(true); setErr("");
   }
 
@@ -238,9 +239,11 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           <h1>{p.name}</h1>
           {badge && <p className="sale-badge">{badge}</p>}
           <div className="price big">
+            {toConfirm ? <strong className="to-confirm">Valor a confirmar pelo WhatsApp</strong> : <>
             {((isTopo && topoVal == null) || (csOnly && !csQ?.fits)) && <small className="from">a partir de </small>}
             <strong>{brl(isTopo && topoVal == null ? (topoCfg ? minTopoPrice(topoCfg) : Number(p.price) || 0) : csOnly && !csQ?.fits ? (minTierPrice(csSpec.tiers) ?? Number(p.price)) : price)}</strong>
             {hasPromo(p) && <><s>{brl(p.price)}</s><span className="badge promo">Promoção</span></>}
+            </>}
           </div>
           {!available && <p className="unavail">Produto indisponível no momento.</p>}
 
@@ -429,7 +432,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 <span>{qty}</span>
                 <button onClick={() => setQty(max == null ? qty + 1 : Math.min(max, qty + 1))} aria-label="Aumentar">+</button>
               </div>
-              <button className="btn grow" onClick={add} disabled={preview}>{isTopo && topoVal == null ? "Adicionar ao carrinho" : `Adicionar ao carrinho · ${brl(price * qty)}`}</button>
+              <button className="btn grow" onClick={add} disabled={preview}>{(isTopo && topoVal == null) || toConfirm ? "Adicionar ao carrinho" : `Adicionar ao carrinho · ${brl(price * qty)}`}</button>
             </div>
           )}
           {added && (
