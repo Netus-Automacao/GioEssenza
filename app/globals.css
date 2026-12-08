@@ -1295,3 +1295,6 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .wa-ch .ad-btn{justify-content:center;width:100%}
 .q-msg-prev{margin:.4rem 0 .6rem}.q-msg-prev summary{cursor:pointer;font-size:.9rem;color:var(--ad-brand);font-weight:600}
 .q-msg-prev pre{white-space:pre-wrap;font:inherit;font-size:.88rem;background:#E7F7DD;border-radius:12px;padding:.8rem 1rem;margin:.5rem 0 0;max-width:30rem}
+.q-need{border-color:#C9A227 !important}
+.q-item-head{font-size:.8rem;color:var(--ad-muted,#6b6b6b);font-weight:600;margin-bottom:-.2rem}
+.q-print-lbl{display:block;font-size:.78rem;font-weight:600;color:var(--ad-muted,#6b6b6b);margin-bottom:.15rem}
