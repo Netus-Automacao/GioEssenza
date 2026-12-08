@@ -423,6 +423,10 @@ export function TabPoliticas({ s, set }) {
   return (
     <>
       <h1 className="ad-h1">Políticas da loja</h1>
+      <Card title="Alterações de arte" desc="Aviso na página dos produtos com arte inclusa, abaixo do prazo de confecção. O número de alterações grátis vem do cadastro de cada produto (Arte → alterações).">
+        <Toggle label="Mostrar o aviso" checked={s.artExtra?.on !== false} onChange={(v) => set({ artExtra: { ...s.artExtra, on: v } })} />
+        <Field label="Valor de cada alteração extra (R$)"><input inputMode="decimal" value={String(s.artExtra?.price ?? 8).replace(".", ",")} onChange={(e) => set({ artExtra: { ...s.artExtra, price: e.target.value.replace(",", ".") } })} /></Field>
+      </Card>
       <Card title="Políticas" desc="Aparecem num botão no rodapé do catálogo, que abre uma página só com este texto. Deixe vazio para esconder o botão.">
         <Field label="Nome do botão"><input value={p.title} maxLength={40} onChange={(e) => setP({ title: e.target.value })} /></Field>
         <Field label="Texto das políticas" hint="Prazos, trocas, pagamentos, encomendas… Use Enter para separar parágrafos.">

@@ -5,7 +5,7 @@ import MioloPicker from "./MioloPicker";
 import { usePickerBack, closePicker } from "./usePickerBack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, uploadReference } from "@/lib/supabase";
-import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE } from "@/lib/data";
+import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE, artExtraNote } from "@/lib/data";
 import { addToCart } from "@/lib/cart";
 import { logView } from "@/lib/track";
 import CartButton from "./CartButton";
@@ -443,6 +443,9 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           )}
 
           {filled(p.specs?.prazo) && <p className="prazo-line">⏱ Prazo de confecção: <strong>{p.specs.prazo}</strong><small>{PRAZO_NOTE}</small></p>}
+          {(() => { const X = artExtraNote(p, s); return X && (
+            <p className="art-note" role="note"><span aria-hidden="true">🎨</span><span><strong>Arte inclusa com até {X.n} {X.n === 1 ? "alteração" : "alterações"} por produto.</strong>{X.price > 0 ? ` A partir da ${X.next}ª alteração, é cobrado ${brl(X.price)} por alteração.` : ""}</span></p>
+          ); })()}
           {(p.description || specs.length > 0 || importantText(p)) && (
             <details className="pdetails">
               <summary>Ver descrição completa do produto</summary>
