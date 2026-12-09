@@ -103,6 +103,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   }, [miolos, pageGroup, optPages]);
   useEffect(() => { if (miolo && pageGroup >= 0 && optPages && !fitMiolos.some((m) => m.id === miolo.id)) setMiolo(null); }, [optPages]);
 
+  // opções que dispensam a escolha do miolo (ex.: "Reforma da caderneta antiga" aproveita o miolo do cliente)
+  const noMiolo = !isTopo && (p.variations || []).some((g, gi) => { const v = g.values?.[sel[gi]]; return v && /reforma/i.test(v.label || ""); });
+  useEffect(() => { if (noMiolo && miolo) setMiolo(null); }, [noMiolo]);
+
   const basePrice = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
   const topoVal = isTopo && topoCfg ? topoPrice(topoCfg, tv) : null;
   const toConfirm = isTopo && tv.size === "outro"; // valor a confirmar pelo WhatsApp
@@ -164,7 +168,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       if (!fields[fi].required) continue;
       for (let u = 0; u < units(fi); u++) if (!String(cf[`${fi}-${u}`] || "").trim()) return setErr(`Preencha “${fields[fi].label}”${units(fi) > 1 ? ` da unidade ${u + 1}` : ""}.`);
     }
-    if (miolos.length && !miolo) {
+    if (miolos.length && !miolo && !noMiolo) {
       setNeed("miolo"); document.getElementById("row-miolo")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr("Escolha o miolo.");
     }
@@ -365,10 +369,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             );
           })}
 
-          {miolos.length > 0 && pageGroup >= 0 && !optPages && !miolo && (
+          {!noMiolo && miolos.length > 0 && pageGroup >= 0 && !optPages && !miolo && (
             <p id="row-miolo" className={`choice-row hint-row${need === "miolo" ? " need" : ""}`}><span className="choice-ico" aria-hidden="true">📄</span><span>Escolha primeiro a quantidade de páginas para ver os miolos.</span></p>
           )}
-          {miolos.length > 0 && (pageGroup < 0 || optPages || miolo) && (
+          {!noMiolo && miolos.length > 0 && (pageGroup < 0 || optPages || miolo) && (
             miolo ? (
               <div id="row-miolo" className="choice-row done">
                 {miolo.pages?.[0] ? <img src={miolo.pages[0].thumb} alt="" /> : <span className="choice-ico" aria-hidden="true">📄</span>}
