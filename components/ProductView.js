@@ -5,6 +5,7 @@ import MioloPicker from "./MioloPicker";
 import { usePickerBack, closePicker } from "./usePickerBack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, uploadReference } from "@/lib/supabase";
+import { mioloFits } from "@/lib/miolos";
 import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE, artExtraNote } from "@/lib/data";
 import { addToCart } from "@/lib/cart";
 import { logView } from "@/lib/track";
@@ -85,9 +86,22 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       if (mioloCat !== "*") x = x.eq("product", mioloCat);
       return x.order("product").order("subtype").order("position").order("created_at");
     };
-    q("id,product,subtype,name,description,pages,grupo").then(({ data, error }) =>
+    q("id,product,subtype,name,description,pages,grupo,pdf_pages").then(({ data, error }) =>
       error ? q("id,product,subtype,name,description,pages").then(({ data }) => setMiolos(data || [])) : setMiolos(data || []));
   }, [mioloCat]);
+
+  // Miolo × quantidade de páginas: quando o produto tem opções "N páginas" (ex.: 220 = 2 dias por página,
+  // 400 = 1 dia por página), o miolo precisa caber na opção escolhida.
+  const pageGroup = useMemo(() => (isTopo ? -1 : (p.variations || []).findIndex((g) => (g.values || []).filter((v) => /\d+\s*páginas/i.test(v.label)).length >= 2)), [p]);
+  const optPages = pageGroup >= 0 && sel[pageGroup] != null && sel[pageGroup] !== "custom" ? parseInt(String(p.variations[pageGroup].values[sel[pageGroup]]?.label).match(/(\d+)\s*páginas/i)?.[1], 10) || null : null;
+  const fitMiolos = useMemo(() => {
+    if (pageGroup < 0) return miolos;
+    if (!optPages) return [];
+    const f = miolos.filter((m) => mioloFits(m.pdf_pages, optPages));
+    // nenhum miolo na faixa (ex.: devocional de 400 páginas): mostra os que cabem nas páginas da opção
+    return f.length ? f : miolos.filter((m) => !m.pdf_pages || m.pdf_pages <= optPages * 1.1);
+  }, [miolos, pageGroup, optPages]);
+  useEffect(() => { if (miolo && pageGroup >= 0 && optPages && !fitMiolos.some((m) => m.id === miolo.id)) setMiolo(null); }, [optPages]);
 
   const basePrice = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
   const topoVal = isTopo && topoCfg ? topoPrice(topoCfg, tv) : null;
@@ -351,7 +365,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             );
           })}
 
-          {miolos.length > 0 && (
+          {miolos.length > 0 && pageGroup >= 0 && !optPages && !miolo && (
+            <p id="row-miolo" className={`choice-row hint-row${need === "miolo" ? " need" : ""}`}><span className="choice-ico" aria-hidden="true">📄</span><span>Escolha primeiro a quantidade de páginas para ver os miolos.</span></p>
+          )}
+          {miolos.length > 0 && (pageGroup < 0 || optPages || miolo) && (
             miolo ? (
               <div id="row-miolo" className="choice-row done">
                 {miolo.pages?.[0] ? <img src={miolo.pages[0].thumb} alt="" /> : <span className="choice-ico" aria-hidden="true">📄</span>}
@@ -366,7 +383,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
               </button>
             )
           )}
-          {mioloOpen && <MioloPicker miolos={miolos} chosen={miolo} mark={s.arts?.watermark || ""} onClose={closePicker}
+          {mioloOpen && <MioloPicker miolos={fitMiolos} chosen={miolo} mark={s.arts?.watermark || ""} onClose={closePicker}
             onPick={(m) => { setMiolo(m); setNeed(""); setErr(""); setAdded(false); closePicker(); }} />}
 
           {(artFolder || refOn) && (

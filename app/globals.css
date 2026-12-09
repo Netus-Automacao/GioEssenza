@@ -1300,3 +1300,4 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .q-print-lbl{display:block;font-size:.78rem;font-weight:600;color:var(--ad-muted,#6b6b6b);margin-bottom:.15rem}
 .art-note{display:flex;gap:.6rem;align-items:flex-start;margin:.8rem 0 0;padding:.7rem .9rem;border-radius:12px;background:#FBF1D6;border:1px solid #EBD9A6;font-size:.9rem;line-height:1.45;color:var(--title)}
 .price.big .to-confirm{font-size:1.05rem}
+.choice-row.hint-row{cursor:default;font-size:.9rem;opacity:.85}
