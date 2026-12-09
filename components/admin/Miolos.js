@@ -67,12 +67,12 @@ export default function Miolos({ settings, saveSettings, setToast }) {
     if (!confirm(`Excluir o miolo “${x.name}”?`)) return;
     await supabase.from("miolos").delete().eq("id", x.id);
     removeStored((x.pages || []).flatMap((p) => [p.full, p.thumb]));
-    if (x.pdf_path) supabase.storage.from("pdfs").remove([x.pdf_path]);
+    if (x.pdf_path && !list.some((y) => y.id !== x.id && y.pdf_path === x.pdf_path)) supabase.storage.from("pdfs").remove([x.pdf_path]);
     setList(list.filter((y) => y.id !== x.id)); setToast("Miolo excluído");
   }
 
   if (edit) return <Editor initial={edit} list={list} mark={mark} setToast={setToast}
-    onClose={() => setEdit(null)} onSaved={(d) => { setList(list.some((y) => y.id === d.id) ? list.map((y) => (y.id === d.id ? d : y)) : [...list, d]); setEdit(null); }} />;
+    onClose={() => setEdit(null)} onSaved={(d) => { const arr = Array.isArray(d) ? d : [d]; let nl = list; for (const x of arr) nl = nl.some((y) => y.id === x.id) ? nl.map((y) => (y.id === x.id ? x : y)) : [...nl, x]; setList(nl); setEdit(null); }} />;
 
   const items = folder ? groups[folder] || [] : [];
   return (
@@ -146,6 +146,8 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
   const [range, setRange] = useState({ from: initial.page_from || 1, to: initial.page_to || 1 });
   const [busy, setBusy] = useState("");
   const [view, setView] = useState(false);
+  const [split, setSplit] = useState(false); // cada página vira um miolo (blocos: uma folha por modelo)
+  const shared = (path) => !!path && (list || []).some((y) => y.id !== f.id && y.pdf_path === path);
   // páginas que ficaram de fora no último salvamento (calculadas a partir das páginas guardadas)
   const [skip, setSkip] = useState(() => {
     const have = new Set((initial.pages || []).map((p, i) => p.n || (initial.page_from || 1) + i));
@@ -208,7 +210,7 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
     const skipped = parseSkip(skip);
     const wanted = []; for (let n = from; n <= to; n++) if (!skipped.has(n)) wanted.push(n);
     if (!wanted.length) return setToast("Todas as páginas do intervalo foram excluídas. Deixe pelo menos uma.");
-    if (wanted.length > MAX_PREVIEW) return setToast(`Escolha no máximo ${MAX_PREVIEW} páginas de prévia.`);
+    if (!(split && !f.id) && wanted.length > MAX_PREVIEW) return setToast(`Escolha no máximo ${MAX_PREVIEW} páginas de prévia.`);
 
     const old = pdf ? {} : ready();               // PDF novo: refaz tudo
     const need = wanted.filter((n) => !old[n]);
@@ -219,12 +221,12 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
       if (pdf && pdf.path) {
         // PDF da pasta conectada: só guarda o caminho; o arquivo continua no computador
         source_path = pdf.path;
-        if (f.pdf_path) { supabase.storage.from("pdfs").remove([f.pdf_path]); pdf_path = ""; }
+        if (f.pdf_path && !shared(f.pdf_path)) { supabase.storage.from("pdfs").remove([f.pdf_path]); } pdf_path = "";
       } else if (pdf) {
         source_path = "";
         setBusy("Guardando o PDF em área privada…");
         const up = await savePrivatePdf(pdf.file);
-        if (up) { if (f.pdf_path && f.pdf_path !== up) supabase.storage.from("pdfs").remove([f.pdf_path]); pdf_path = up; }
+        if (up) { if (f.pdf_path && f.pdf_path !== up && !shared(f.pdf_path)) supabase.storage.from("pdfs").remove([f.pdf_path]); pdf_path = up; }
         else { pdf_path = ""; setToast("PDF acima de 50 MB: as páginas serão salvas, mas para mudar o intervalo depois será preciso escolher o arquivo de novo."); }
       }
       // 2) páginas que ainda não existem: abre o PDF guardado, se preciso
@@ -267,6 +269,18 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
     const keep = new Set(pages.flatMap((p) => [p.full, p.thumb]));
     removeStored((f.pages || []).flatMap((p) => [p.full, p.thumb]).filter((u) => !keep.has(u)));
 
+    if (split && !f.id) {
+      // um miolo por página: mesmo PDF, cada um mostrando só a sua página
+      setBusy("Salvando…");
+      const rows = pages.map((p, k) => ({ product: f.product.trim(), grupo: (f.grupo || "").trim(), subtype: f.subtype.trim(),
+        name: pages.length > 1 ? `${f.name.trim()} ${k + 1}` : f.name.trim(), description: f.description, pages: [p], page_from: p.n, page_to: p.n,
+        pdf_pages: total, pdf_path, source_path, published: f.published }));
+      const { data, error } = await supabase.from("miolos").insert(rows).select();
+      setBusy("");
+      if (error) return setToast(error.message);
+      setToast(`${rows.length} miolo(s) criados, um para cada página`);
+      return onSaved(data);
+    }
     setBusy("Salvando…");
     const row = { product: f.product.trim(), grupo: (f.grupo || "").trim(), subtype: f.subtype.trim(), name: f.name.trim(), description: f.description, pages, page_from: from, page_to: to, pdf_pages: total, pdf_path, source_path, published: f.published };
     let q = f.id ? supabase.from("miolos").update(row).eq("id", f.id) : supabase.from("miolos").insert(row);
@@ -332,10 +346,13 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
               <Field label="Mostrar da página"><input type="number" inputMode="numeric" min="1" max={total || undefined} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
               <Field label={total ? `Até a página (o PDF tem ${total})` : "Até a página"}><input type="number" inputMode="numeric" min="1" max={total || undefined} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
             </div>
+            {!f.id && (
+              <Toggle label="Cada página vira um miolo separado" hint={`Para blocos de anotação e arquivos com um modelo por página: o cliente vê e escolhe uma página por vez. Com o nome “${f.name.trim() || "Bloco"}”, ficam “${f.name.trim() || "Bloco"} 1”, “${f.name.trim() || "Bloco"} 2”…`} checked={split} onChange={setSplit} />
+            )}
             <Field label="Exceto as páginas (opcional)" hint="Páginas do intervalo que o cliente NÃO vai ver, como calendários de anos anteriores. Separe por vírgula e use hífen para sequências. Ex.: 1, 2, 5-7">
               <input value={skip} inputMode="text" placeholder="Ex.: 3, 4, 10-12" onChange={(e) => setSkip(e.target.value)} />
             </Field>
-            <p className={count > MAX_PREVIEW || count < 1 ? "ad-error" : "ad-muted"}>{count < 1 ? "Nenhuma página para mostrar." : `${count} página(s) de prévia${cut ? ` (${cut} excluída(s))` : ""}.`}{count > MAX_PREVIEW && ` Máximo de ${MAX_PREVIEW}.`} As páginas que já existem são reaproveitadas; só as novas são preparadas.</p>
+            <p className={(count > MAX_PREVIEW && !(split && !f.id)) || count < 1 ? "ad-error" : "ad-muted"}>{count < 1 ? "Nenhuma página para mostrar." : `${count} página(s) de prévia${cut ? ` (${cut} excluída(s))` : ""}.`}{split && !f.id ? ` Vão ser criados ${count} miolos, um por página.` : count > MAX_PREVIEW ? ` Máximo de ${MAX_PREVIEW}.` : ""} As páginas que já existem são reaproveitadas; só as novas são preparadas.</p>
             {f.pages.length > 0 && <button className="ad-btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setView(true)}>Ver prévia atual</button>}
           </>
         )}
