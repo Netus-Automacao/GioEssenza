@@ -103,8 +103,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   }, [miolos, pageGroup, optPages]);
   useEffect(() => { if (miolo && pageGroup >= 0 && optPages && !fitMiolos.some((m) => m.id === miolo.id)) setMiolo(null); }, [optPages]);
 
-  // opções que dispensam a escolha do miolo (ex.: "Reforma da caderneta antiga" aproveita o miolo do cliente)
-  const noMiolo = !isTopo && (p.variations || []).some((g, gi) => { const v = g.values?.[sel[gi]]; return v && /reforma/i.test(v.label || ""); });
+  // opções que dispensam a escolha do miolo ("Reforma da caderneta antiga" aproveita o miolo do cliente; "miolo em branco" do bloco)
+  const noMiolo = !isTopo && (p.variations || []).some((g, gi) => { const v = g.values?.[sel[gi]]; return v && /reforma|miolo em branco/i.test(v.label || ""); });
   useEffect(() => { if (noMiolo && miolo) setMiolo(null); }, [noMiolo]);
 
   const basePrice = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
