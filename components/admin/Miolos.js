@@ -150,6 +150,7 @@ function Editor({ initial, list, mark, setToast, onClose, onSaved }) {
   const shared = (path) => !!path && (list || []).some((y) => y.id !== f.id && y.pdf_path === path);
   // páginas que ficaram de fora no último salvamento (calculadas a partir das páginas guardadas)
   const [skip, setSkip] = useState(() => {
+    if (!initial.pages?.length) return ""; // miolo novo: nada excluído
     const have = new Set((initial.pages || []).map((p, i) => p.n || (initial.page_from || 1) + i));
     const miss = []; for (let n = initial.page_from || 1; n <= (initial.page_to || 0); n++) if (!have.has(n)) miss.push(n);
     return skipText(miss);
