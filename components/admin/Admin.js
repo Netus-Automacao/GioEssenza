@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import WaChooser from "./WaChooser";
+import { markOwnerDevice } from "@/components/VisitTracker";
 import { supabase, getRemember, setRemember, recoveryAtLoad } from "@/lib/supabase";
 import { withDefaults } from "@/lib/data";
 import { TabGeral, TabIdentidade, TabBanner, TabCores, TabHorarios, TabEntrega, TabSobre, TabAvaliacoes, TabPoliticas, TabPagamento } from "./SettingsTabs";
@@ -210,6 +211,7 @@ export default function Admin({ initialTab }) {
     if (session === null && initialTab !== "login") window.history.replaceState(null, "", "/admin/login");
     if (session && window.location.pathname.startsWith("/admin/login")) window.history.replaceState(null, "", "/admin/dashboard");
   }, [session]);
+  useEffect(() => { if (session) markOwnerDevice(session); }, [session]);
   if (session === undefined) return <div className="ad-loading">Carregando…</div>;
   if (recovery && session) return <NewPassword onDone={() => { setRecovery(false); window.history.replaceState(null, "", "/admin/dashboard"); }} />;
   return session ? <Dashboard initialTab={initialTab === "login" ? "dashboard" : initialTab} /> : <Login />;
