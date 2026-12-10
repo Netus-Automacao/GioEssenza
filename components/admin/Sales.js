@@ -8,7 +8,7 @@ import {
   searchStats, receiptsAsOrders, inPeriod, periodLabel, fmtDate, todayLocal, localDate, localNoonISO, orderCode, norm, parseMoney, moneyInput, round2, formatPhone, isValid,
 } from "@/lib/sales";
 
-const SECTIONS = [["painel", "Painel"], ["pedidos", "Pedidos"], ["produtos", "Produtos"], ["anual", "Fechamento anual"], ["acessos", "Acessos ao site"], ["pesquisas", "Pesquisas"]];
+const SECTIONS = [["painel", "Painel"], ["pedidos", "Pedidos"], ["produtos", "Produtos"], ["anual", "Fechamento anual"], ["creditos", "Créditos de clientes"], ["acessos", "Acessos ao site"], ["pesquisas", "Pesquisas"]];
 const pct = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${String(v).replace(".", ",")}%`);
 const NA = <span className="sv-na">indisponível</span>;
 
@@ -16,6 +16,8 @@ export default function Sales({ prods, setToast, onReceipt }) {
   const [sec, setSec] = useState("painel");
   const [orders, setOrders] = useState(null);
   const [receipts, setReceipts] = useState([]);
+  const [credits, setCredits] = useState(null);
+  const [creditDraft, setCreditDraft] = useState(null);
   const [err, setErr] = useState("");
   const now = todayLocal();
   const [period, setPeriod] = useState({ kind: "month", y: +now.slice(0, 4), m: +now.slice(5, 7), from: "", to: "" });
@@ -27,6 +29,8 @@ export default function Sales({ prods, setToast, onReceipt }) {
     // recibos emitidos sem pedido (vendas pelo WhatsApp / pessoalmente) também são vendas
     const r = await supabase.from("receipts").select("id,number,order_id,order_number,customer,phone,order_date,issue_date,items,total,status").limit(10000);
     setReceipts(r.error ? [] : r.data || []);
+    const c = await supabase.from("customer_credits").select("*").order("day", { ascending: false }).order("created_at", { ascending: false }).limit(10000);
+    setCredits(c.error ? { error: c.error.message } : c.data || []);
   }
   useEffect(() => { load(); }, []);
 
@@ -48,9 +52,12 @@ export default function Sales({ prods, setToast, onReceipt }) {
       <div className="ad-filters sv-sections">
         {SECTIONS.map(([k, l]) => <button key={k} className={sec === k ? "on" : ""} onClick={() => setSec(k)}>{l}</button>)}
       </div>
-      {sec !== "anual" && sec !== "acessos" && <PeriodBar p={period} setP={setPeriod} years={years} />}
+      {!["anual", "acessos", "creditos"].includes(sec) && <PeriodBar p={period} setP={setPeriod} years={years} />}
       {sec === "painel" && <Panel orders={inP} all={sales} period={period} prods={prods} years={years} go={setSec} />}
-      {sec === "pedidos" && <OrderHistory orders={inP.filter((o) => o.source !== "recibo")} period={period} prods={prods} setToast={setToast} onReceipt={onReceipt} replace={replace} />}
+      {sec === "pedidos" && <OrderHistory orders={inP.filter((o) => o.source !== "recibo")} period={period} prods={prods} setToast={setToast} onReceipt={onReceipt} replace={replace}
+        credits={Array.isArray(credits) ? credits : []} onCredit={(o) => { setCreditDraft({ customer: o.customer || "", phone: formatPhone(o.phone || ""), reference: `Pedido ${orderCode(o.number)}` }); setSec("creditos"); }} />}
+      {sec === "creditos" && <Credits credits={credits} setCredits={setCredits} draft={creditDraft} clearDraft={() => setCreditDraft(null)} setToast={setToast}
+        names={[...new Set(sales.map((o) => (o.customer || "").trim()).filter(Boolean))]} />}
       {sec === "produtos" && <Products orders={inP} period={period} prods={prods} />}
       {sec === "anual" && <Annual orders={sales} prods={prods} years={years} />}
       {sec === "acessos" && <Visits />}
@@ -213,7 +220,7 @@ function Annual({ orders, prods, years }) {
 }
 
 /* ---------------- histórico de pedidos ---------------- */
-function OrderHistory({ orders, period, prods, setToast, onReceipt, replace }) {
+function OrderHistory({ orders, period, prods, setToast, onReceipt, replace, credits = [], onCredit }) {
   const [f, setF] = useState({ text: "", status: "", source: "" });
   const [open, setOpen] = useState(null);
   const [edit, setEdit] = useState(null); // pedido manual (novo ou existente)
@@ -261,11 +268,13 @@ function OrderHistory({ orders, period, prods, setToast, onReceipt, replace }) {
                   <ul className="sv-olist">{(o.items || []).map((it, i) => <li key={i}><span>{it.qty}× {it.name}</span><span>{brl((Number(it.price) || 0) * (Number(it.qty) || 0))}</span></li>)}</ul>
                   {o.phone && <p className="ad-muted">WhatsApp: {formatPhone(o.phone)}</p>}
                   {o.notes && <p className="ad-muted">Anotações: {o.notes}</p>}
+                  {(() => { const b = creditBalance(credits, o.customer, o.phone); return b ? <p className="sv-credit-hint">{b > 0 ? `Esta cliente tem ${brl(b)} de crédito com você.` : `Esta cliente usou ${brl(-b)} a mais do que tinha de crédito.`}</p> : null; })()}
                   <div className="ad-row">
                     <label className="sv-mini"><span>Situação</span>
                       <select className="ad-input" value={o.status} onChange={(e) => setStatus(o, e.target.value)}>{STATUSES.map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select>
                     </label>
                     <button className="ad-btn" onClick={() => onReceipt(o)}>Gerar recibo</button>
+                    <button className="ad-btn ghost" onClick={() => onCredit(o)}>Lançar crédito</button>
                     {o.source === "manual" && <button className="ad-btn ghost" onClick={() => setEdit(o)}>Editar pedido</button>}
                     <button className="ad-btn ghost" onClick={() => loadHist(o)}>{hist[o.id] ? "Ocultar histórico" : "Histórico"}</button>
                   </div>
@@ -488,6 +497,136 @@ function Visits() {
             <thead><tr><th>Mês</th><th className="r">Visitantes</th></tr></thead>
             <tbody>{months.rows.map((n, i) => <tr key={i}><td>{MONTHS[i]}</td><td className="r">{n}</td></tr>)}</tbody>
           </table></div>
+        )}
+      </Card>
+    </>
+  );
+}
+
+/* ---------- créditos de clientes (crédito em haver) ---------- */
+const digitsOf = (p) => String(p || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+const custKey = (c) => (digitsOf(c.phone) ? `t:${digitsOf(c.phone)}` : `n:${norm(c.customer).trim()}`);
+function sameCustomer(c, name, phone) {
+  const d = digitsOf(phone);
+  if (d && digitsOf(c.phone)) return d === digitsOf(c.phone);
+  return norm(c.customer).trim() === norm(name).trim() && !!norm(name).trim();
+}
+function creditBalance(credits, name, phone) {
+  return round2((credits || []).filter((c) => sameCustomer(c, name, phone)).reduce((a, c) => a + Number(c.amount), 0));
+}
+function groupCredits(list) {
+  // junta lançamentos da mesma cliente (pelo telefone; sem telefone, pelo nome)
+  const byName = new Map(), groups = new Map();
+  list.forEach((c) => { const d = digitsOf(c.phone); if (d) byName.set(norm(c.customer).trim(), `t:${d}`); });
+  list.forEach((c) => {
+    const k = digitsOf(c.phone) ? custKey(c) : byName.get(norm(c.customer).trim()) || custKey(c);
+    if (!groups.has(k)) groups.set(k, { key: k, customer: c.customer, phone: c.phone, rows: [], balance: 0, last: c.day });
+    const g = groups.get(k); g.rows.push(c); g.balance = round2(g.balance + Number(c.amount));
+    if (!g.phone && c.phone) g.phone = c.phone;
+    if (c.day > g.last) g.last = c.day;
+  });
+  groups.forEach((g) => g.rows.sort((a, b) => b.day.localeCompare(a.day) || String(b.created_at).localeCompare(String(a.created_at))));
+  return [...groups.values()].sort((a, b) => (b.balance > 0) - (a.balance > 0) || b.last.localeCompare(a.last));
+}
+const blankCredit = (d = {}) => ({ kind: "credito", customer: "", phone: "", amount: "", reference: "", notes: "", day: todayLocal(), ...d });
+
+function Credits({ credits, setCredits, draft, clearDraft, setToast, names }) {
+  const [form, setForm] = useState(draft ? blankCredit(draft) : null);
+  const [open, setOpen] = useState(null);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (draft) { setForm(blankCredit(draft)); clearDraft(); } }, [draft]);
+  if (credits === null) return <p className="ad-muted">Carregando créditos…</p>;
+  if (credits.error) return <p className="ad-alert">{/customer_credits|relation|schema/i.test(credits.error) ? <>Falta atualizar o banco. Rode o arquivo <b>supabase/migration_creditos.sql</b> no SQL Editor do Supabase e recarregue.</> : `Não foi possível carregar os créditos: ${credits.error}`}</p>;
+
+  const groups = groupCredits(credits).filter((g) => !q || norm(g.customer).includes(norm(q)) || digitsOf(g.phone).includes(q.replace(/\D/g, "") || "#"));
+  const open$ = round2(groupCredits(credits).filter((g) => g.balance > 0).reduce((a, g) => a + g.balance, 0));
+  const withCredit = groupCredits(credits).filter((g) => g.balance > 0).length;
+
+  async function save() {
+    const v = round2(parseMoney(form.amount));
+    if (!form.customer.trim()) return setToast("Informe o nome da cliente.");
+    if (!(v > 0)) return setToast("Informe o valor.");
+    const d = form.phone.replace(/\D/g, "");
+    const row = { customer: form.customer.trim(), phone: d ? (d.length <= 11 ? "55" + d : d) : "", amount: form.kind === "uso" ? -v : v, reference: form.reference.trim(), notes: form.notes.trim(), day: form.day || todayLocal() };
+    setBusy(true);
+    const { data, error } = await supabase.from("customer_credits").insert(row).select().single();
+    setBusy(false);
+    if (error) return setToast(error.message);
+    setCredits([data, ...credits]); setForm(null); setOpen(custKey(data));
+    setToast(form.kind === "uso" ? `Uso de ${brl(v)} registrado para ${row.customer}.` : `Crédito de ${brl(v)} registrado para ${row.customer}.`);
+  }
+  async function del(c) {
+    if (!confirm(`Apagar o lançamento de ${brl(Math.abs(c.amount))} de ${c.customer}?`)) return;
+    const { error } = await supabase.from("customer_credits").delete().eq("id", c.id);
+    if (error) return setToast(error.message);
+    setCredits(credits.filter((x) => x.id !== c.id)); setToast("Lançamento apagado.");
+  }
+  const F = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
+
+  return (
+    <>
+      <Card title="Créditos de clientes" desc="Quando você fica devendo para uma cliente (troca, devolução, valor pago a mais) e ela prefere deixar guardado para a próxima compra. Registre o crédito e, quando ela usar, registre o uso: o saldo é calculado sozinho."
+        aside={!form && <button className="ad-btn" onClick={() => setForm(blankCredit())}>+ Registrar crédito</button>}>
+        <div className="sv-kpis">
+          <Kpi strong label="Total em créditos a usar" value={brl(open$)} hint={`${withCredit} cliente(s) com saldo`} />
+        </div>
+        {form && (
+          <div className="sv-credit-form">
+            <div className="q-modes" role="tablist">
+              <button role="tab" aria-selected={form.kind === "credito"} className={form.kind === "credito" ? "on" : ""} onClick={() => setForm({ ...form, kind: "credito" })}><strong>Crédito para a cliente</strong><span>eu fiquei devendo</span></button>
+              <button role="tab" aria-selected={form.kind === "uso"} className={form.kind === "uso" ? "on" : ""} onClick={() => setForm({ ...form, kind: "uso" })}><strong>Cliente usou o crédito</strong><span>desconta do saldo</span></button>
+            </div>
+            <div className="ad-grid2">
+              <Field label="Nome da cliente"><input list="sv-cred-names" {...F("customer")} placeholder="Ex.: Maria Silva" /></Field>
+              <Field label="WhatsApp (opcional)"><input inputMode="tel" {...F("phone")} onBlur={(e) => setForm({ ...form, phone: formatPhone(e.target.value) })} placeholder="(41) 99999-9999" /></Field>
+              <Field label="Valor (R$)"><input inputMode="decimal" {...F("amount")} onBlur={(e) => setForm({ ...form, amount: e.target.value ? moneyInput(parseMoney(e.target.value)) : "" })} placeholder="0,00" /></Field>
+              <Field label="Data"><input type="date" {...F("day")} /></Field>
+              <Field label={form.kind === "uso" ? "Usado no pedido / recibo" : "Referente ao pedido / recibo"}><input {...F("reference")} placeholder="Ex.: Pedido #0042, recibo 0003/26, troca de 3 produtos" /></Field>
+              <Field label="Observação (opcional)"><input {...F("notes")} placeholder="Ex.: comprei 3 produtos dela" /></Field>
+            </div>
+            <datalist id="sv-cred-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
+            {form.customer.trim() && (() => { const b = creditBalance(credits, form.customer, form.phone); return <p className="ad-muted">Saldo atual de {form.customer.trim()}: <b>{brl(b)}</b>{parseMoney(form.amount) > 0 && <> → depois deste lançamento: <b>{brl(round2(b + (form.kind === "uso" ? -1 : 1) * parseMoney(form.amount)))}</b></>}</p>; })()}
+            <div className="ad-row">
+              <button className="ad-btn" disabled={busy} onClick={save}>{busy ? "Salvando…" : form.kind === "uso" ? "Registrar uso" : "Registrar crédito"}</button>
+              <button className="ad-btn ghost" onClick={() => setForm(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
+      </Card>
+      <Card title="Saldo por cliente">
+        {credits.length > 0 && <input className="ad-input" style={{ marginBottom: ".6rem", width: "100%" }} placeholder="Pesquisar cliente" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {groups.length === 0 ? <p className="ad-muted">{credits.length ? "Nenhuma cliente encontrada." : "Nenhum crédito registrado ainda."}</p> : (
+          <ul className="ad-orders">
+            {groups.map((g) => (
+              <li key={g.key}>
+                <button className="ad-order-head sv-ohead sv-chead" onClick={() => setOpen(open === g.key ? null : g.key)}>
+                  <strong>{g.customer}</strong>
+                  <span className="ad-muted">{g.phone ? `${formatPhone(g.phone)} · ` : ""}{g.rows.length} lançamento(s) · último em {fmtDate(g.last)}</span>
+                  <b className={g.balance > 0 ? "sv-pos" : g.balance < 0 ? "sv-neg" : "ad-muted"}>{g.balance === 0 ? "sem saldo" : brl(g.balance)}</b>
+                </button>
+                {open === g.key && (
+                  <div className="ad-order-body">
+                    <table className="sv-table"><thead><tr><th>Data</th><th>Lançamento</th><th className="r">Valor</th><th></th></tr></thead>
+                      <tbody>{g.rows.map((c) => (
+                        <tr key={c.id}>
+                          <td>{fmtDate(c.day)}</td>
+                          <td>{c.amount > 0 ? "Crédito" : "Usou"}{c.reference ? ` — ${c.reference}` : ""}{c.notes ? <div className="ad-muted">{c.notes}</div> : null}</td>
+                          <td className={`r ${c.amount > 0 ? "sv-pos" : "sv-neg"}`}>{c.amount > 0 ? "+" : "−"}{brl(Math.abs(c.amount))}</td>
+                          <td className="r"><button className="ad-btn ghost sm danger" onClick={() => del(c)} aria-label="Apagar lançamento">✕</button></td>
+                        </tr>
+                      ))}</tbody>
+                      <tfoot><tr><td colSpan={2}><b>Saldo</b></td><td className="r"><b>{brl(g.balance)}</b></td><td></td></tr></tfoot>
+                    </table>
+                    <div className="ad-row">
+                      <button className="ad-btn" onClick={() => { setForm(blankCredit({ kind: "uso", customer: g.customer, phone: formatPhone(g.phone || "") })); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Registrar uso do crédito</button>
+                      <button className="ad-btn ghost" onClick={() => { setForm(blankCredit({ customer: g.customer, phone: formatPhone(g.phone || "") })); window.scrollTo({ top: 0, behavior: "smooth" }); }}>+ Novo crédito</button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </>
