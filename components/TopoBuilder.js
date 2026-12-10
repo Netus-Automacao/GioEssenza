@@ -44,9 +44,22 @@ export default function TopoBuilder({ t, v, set }) {
       </fieldset>
 
       <fieldset className="pick">
-        <legend>Conte como você quer o topo</legend>
-        <textarea className="opt-input" rows={4} maxLength={800} value={v.desc} onChange={(e) => set({ desc: e.target.value })} />
-        <small className="hint">Diga o tema, nome, idade e o que quer manter ou mudar em relação à foto de referência.</small>
+        <legend>Idade e nome no topo <em>(opcional)</em></legend>
+        <div className="topo-extras">
+          <div className={`topo-extra${v.ageOn ? " on" : ""}`}>
+            <button type="button" className={v.ageOn ? "on" : ""} aria-pressed={v.ageOn} onClick={() => set({ ageOn: !v.ageOn })}>
+              Idade{t.ageExtra > 0 && <small>+ {brl(t.ageExtra)}</small>}
+            </button>
+            {v.ageOn && <input className="opt-input" value={v.age} onChange={(e) => set({ age: e.target.value })} maxLength={40} placeholder="Ex.: 5 anos, 1 aninho, 6 meses" aria-label="Idade que vai no topo" autoFocus />}
+          </div>
+          <div className={`topo-extra${v.nameOn ? " on" : ""}`}>
+            <button type="button" className={v.nameOn ? "on" : ""} aria-pressed={v.nameOn} onClick={() => set({ nameOn: !v.nameOn })}>
+              Nome{t.nameExtra > 0 && <small>+ {brl(t.nameExtra)}</small>}
+            </button>
+            {v.nameOn && <input className="opt-input" value={v.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} placeholder="Nome como vai no topo" aria-label="Nome que vai no topo" autoFocus />}
+          </div>
+        </div>
+        <small className="hint">Marque o que vai escrito no topo. O valor é por topo, mesmo em bolo de mais de um andar.</small>
       </fieldset>
 
       <fieldset className="pick">
@@ -94,10 +107,11 @@ export default function TopoBuilder({ t, v, set }) {
 
       {t.metals.length > 0 && (
         <fieldset className="pick">
-          <legend>Papel especial <em>(opcional)</em></legend>
+          <legend>Papel especial</legend>
           <div className="pills">
+            <button type="button" className={!v.metal ? "on" : ""} aria-pressed={!v.metal} onClick={() => set({ metal: "" })}>Não precisa</button>
             {t.metals.map((m) => (
-              <button key={m} type="button" className={v.metal === m ? "on" : ""} aria-pressed={v.metal === m} onClick={() => set({ metal: v.metal === m ? "" : m })}>
+              <button key={m} type="button" className={v.metal === m ? "on" : ""} aria-pressed={v.metal === m} onClick={() => set({ metal: m })}>
                 {m}{t.metalExtra > 0 && <small>+ {brl(t.metalExtra)} por andar</small>}
               </button>
             ))}

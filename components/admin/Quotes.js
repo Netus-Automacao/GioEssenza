@@ -903,7 +903,7 @@ function TopoEditor({ setToast }) {
     const { levels, ...rest } = t; // "modelos de topo" saíram: o valor depende só do tamanho e dos adicionais
     const data = { ...rest,
       sizes: t.sizes.filter((z) => String(z.label).trim()).map((z) => ({ label: String(z.label).trim(), hint: String(z.hint || "").trim(), price: num(z.price) })),
-      tiers: Math.max(1, Math.min(6, parseInt(t.tiers) || 1)), sideExtra: num(t.sideExtra), metalExtra: num(t.metalExtra),
+      tiers: Math.max(1, Math.min(6, parseInt(t.tiers) || 1)), sideExtra: num(t.sideExtra), metalExtra: num(t.metalExtra), ageExtra: num(t.ageExtra), nameExtra: num(t.nameExtra),
       shapes: lines(t.shapes), metals: lines(t.metals) };
     setBusy(true);
     const { error } = await supabase.from("topo_config").upsert({ id: 1, data, updated_at: new Date().toISOString() });
@@ -913,7 +913,7 @@ function TopoEditor({ setToast }) {
   }
   return (
     <>
-      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = tamanho do bolo + papel especial e aplique lateral por andar (se o cliente marcar). “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
+      <Card title="Valores por tamanho do bolo" desc="É o que o cliente vê na página do produto de topo de bolo. Valor = tamanho do bolo + papel especial e aplique lateral por andar + idade e nome por topo (se o cliente marcar). “Outro tamanho” usa a primeira linha e vai marcado como “valor a confirmar”.">
         <div className="q-topo">
           <div className="q-topo-row q-th"><span>Tamanho</span><span>Equivale a</span><span>Valor</span><span /></div>
           {t.sizes.map((z, i) => (
@@ -927,11 +927,13 @@ function TopoEditor({ setToast }) {
         </div>
         <button className="ad-link" onClick={() => set({ sizes: [...t.sizes, { label: "", hint: "", price: "" }] })}>+ Adicionar tamanho</button>
       </Card>
-      <Card title="Andares, aplique lateral e papel especial">
+      <Card title="Andares, aplique lateral, papel especial, idade e nome">
         <div className="ad-grid2">
           <Field label="Andares que o cliente pode escolher" hint="Ex.: 3 = opções 1, 2 e 3 andares."><input inputMode="numeric" value={t.tiers} onChange={(e) => set({ tiers: e.target.value })} /></Field>
           <Field label="Aplique na lateral: acréscimo por andar (R$)" hint="Proteção de acetato atrás dos apliques. Multiplica pelos andares."><input inputMode="decimal" value={money(t.sideExtra)} onChange={(e) => set({ sideExtra: e.target.value })} /></Field>
           <Field label="Papel especial: acréscimo por andar (R$)" hint="Lamicote. Multiplica pelos andares."><input inputMode="decimal" value={money(t.metalExtra)} onChange={(e) => set({ metalExtra: e.target.value })} /></Field>
+          <Field label="Idade no topo: acréscimo (R$)" hint="Valor fixo por topo, se o cliente marcar."><input inputMode="decimal" value={money(t.ageExtra)} onChange={(e) => set({ ageExtra: e.target.value })} /></Field>
+          <Field label="Nome no topo: acréscimo (R$)" hint="Valor fixo por topo, se o cliente marcar."><input inputMode="decimal" value={money(t.nameExtra)} onChange={(e) => set({ nameExtra: e.target.value })} /></Field>
         </div>
       </Card>
       <Card title="Papel, formatos e aviso">
