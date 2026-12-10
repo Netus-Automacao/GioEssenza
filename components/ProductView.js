@@ -97,7 +97,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const fitMiolos = useMemo(() => {
     if (pageGroup < 0) return miolos;
     if (!optPages) return [];
-    const f = miolos.filter((m) => mioloFits(m.pdf_pages, optPages));
+    const f = miolos.filter((m) => mioloFits(m, optPages));
     // nenhum miolo na faixa (ex.: devocional de 400 páginas): mostra os que cabem nas páginas da opção
     return f.length ? f : miolos.filter((m) => !m.pdf_pages || m.pdf_pages <= optPages * 1.1);
   }, [miolos, pageGroup, optPages]);
