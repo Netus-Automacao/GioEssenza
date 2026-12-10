@@ -13,7 +13,7 @@ import CartButton from "./CartButton";
 import { artWhat, artTitle } from "@/lib/artFolders";
 import TopoBuilder from "./TopoBuilder";
 import CustomSize, { customQuote, useCustomCfg, minTierPrice } from "./CustomSize";
-import { withTopo, topoPrice, minTopoPrice } from "@/lib/topo";
+import { withTopo, topoPrice, minTopoPrice, topoMissing } from "@/lib/topo";
 
 const suggestions = (f) => String(f.suggestions || "").split("\n").map((x) => x.trim()).filter(Boolean);
 
@@ -25,7 +25,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const options = isTopo ? [] : p.options || [];
   const fields = isTopo ? [] : p.custom_fields || [];
   const [topoCfg, setTopoCfg] = useState(null);
-  const [tv, setTv] = useState({ photo: "", ageOn: false, age: "", nameOn: false, name: "", size: null, other: "", shape: "Redondo", tiers: 1, side: false, metal: "" });
+  const [tv, setTv] = useState({ photo: "", ageOn: null, age: "", nameOn: null, name: "", size: null, other: "", shape: null, tiers: null, side: null, metal: null });
+  const [topoTried, setTopoTried] = useState(false);
   useEffect(() => {
     if (!isTopo) return;
     supabase.from("topo_config").select("data").eq("id", 1).maybeSingle().then(({ data }) => setTopoCfg(withTopo(data?.data)));
@@ -132,11 +133,12 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   function addTopo() {
     const t = topoCfg;
     if (!t) return;
-    if (!tv.photo) return setErr("Envie a foto de referência do topo.");
-    if (tv.ageOn && !tv.age.trim()) return setErr("Escreva a idade que vai no topo.");
-    if (tv.nameOn && !tv.name.trim()) return setErr("Escreva o nome que vai no topo.");
-    if (tv.size === null) return setErr("Escolha o tamanho do bolo.");
-    if (tv.size === "outro" && !tv.other.trim()) return setErr("Descreva o tamanho do bolo.");
+    const miss = topoMissing(t, tv);
+    if (miss.length) {
+      setTopoTried(true);
+      document.getElementById(`topo-${miss[0][0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return setErr(`Escolha todas as opções do topo antes de continuar. Falta: ${miss.map(([, l]) => l).join(", ")}.`);
+    }
     const z = tv.size === "outro" ? null : t.sizes[tv.size];
     const lines = [
       `Bolo: ${z ? `${z.label}${z.hint ? ` (${z.hint})` : ""}` : `outro tamanho — ${tv.other.trim()} (valor a confirmar)`} · ${tv.shape} · ${tv.tiers} ${tv.tiers > 1 ? "andares" : "andar"}`,
@@ -445,7 +447,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             </fieldset>
           )}
 
-          {isTopo && (topoCfg ? <TopoBuilder t={topoCfg} v={tv} set={setTopo} /> : <p className="hint">Carregando…</p>)}
+          {isTopo && (topoCfg ? <TopoBuilder t={topoCfg} v={tv} set={setTopo} tried={topoTried} /> : <p className="hint">Carregando…</p>)}
 
           {err && <p className="err" role="alert">{err}</p>}
           {available && (
