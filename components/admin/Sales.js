@@ -55,8 +55,8 @@ export default function Sales({ prods, setToast, onReceipt }) {
       {!["anual", "acessos", "creditos"].includes(sec) && <PeriodBar p={period} setP={setPeriod} years={years} />}
       {sec === "painel" && <Panel orders={inP} all={sales} period={period} prods={prods} years={years} go={setSec} />}
       {sec === "pedidos" && <OrderHistory orders={inP.filter((o) => o.source !== "recibo")} period={period} prods={prods} setToast={setToast} onReceipt={onReceipt} replace={replace}
-        credits={Array.isArray(credits) ? credits : []} onCredit={(o) => { setCreditDraft({ customer: o.customer || "", phone: formatPhone(o.phone || ""), reference: `Pedido ${orderCode(o.number)}` }); setSec("creditos"); }} />}
-      {sec === "creditos" && <Credits credits={credits} setCredits={setCredits} draft={creditDraft} clearDraft={() => setCreditDraft(null)} setToast={setToast}
+        credits={Array.isArray(credits) ? credits : []} onCredit={(o) => { const r = receipts.find((x) => x.order_id === o.id && x.status !== "cancelado"); setCreditDraft({ customer: o.customer || "", phone: formatPhone(o.phone || ""), reference: r ? `Recibo ${r.number} · Pedido ${orderCode(o.number)}` : `Pedido ${orderCode(o.number)}`, receipt: r || null, notes: r ? receiptSummary(r) : "" }); setSec("creditos"); }} />}
+      {sec === "creditos" && <Credits credits={credits} setCredits={setCredits} draft={creditDraft} clearDraft={() => setCreditDraft(null)} setToast={setToast} receipts={receipts}
         names={[...new Set(sales.map((o) => (o.customer || "").trim()).filter(Boolean))]} />}
       {sec === "produtos" && <Products orders={inP} period={period} prods={prods} />}
       {sec === "anual" && <Annual orders={sales} prods={prods} years={years} />}
@@ -530,7 +530,7 @@ function groupCredits(list) {
 }
 const blankCredit = (d = {}) => ({ kind: "credito", customer: "", phone: "", amount: "", reference: "", notes: "", day: todayLocal(), ...d });
 
-function Credits({ credits, setCredits, draft, clearDraft, setToast, names }) {
+function Credits({ credits, setCredits, draft, clearDraft, setToast, names, receipts = [] }) {
   const [form, setForm] = useState(draft ? blankCredit(draft) : null);
   const [open, setOpen] = useState(null);
   const [q, setQ] = useState("");
@@ -577,6 +577,10 @@ function Credits({ credits, setCredits, draft, clearDraft, setToast, names }) {
               <button role="tab" aria-selected={form.kind === "credito"} className={form.kind === "credito" ? "on" : ""} onClick={() => setForm({ ...form, kind: "credito" })}><strong>Crédito para a cliente</strong><span>eu fiquei devendo</span></button>
               <button role="tab" aria-selected={form.kind === "uso"} className={form.kind === "uso" ? "on" : ""} onClick={() => setForm({ ...form, kind: "uso" })}><strong>Cliente usou o crédito</strong><span>desconta do saldo</span></button>
             </div>
+            <ReceiptPick receipts={receipts} chosen={form.receipt} onPick={(r) => setForm({ ...form, receipt: r,
+              customer: r.customer || form.customer, phone: formatPhone(r.phone || "") || form.phone, day: todayLocal(),
+              reference: `Recibo ${r.number}${r.order_number != null ? ` · Pedido ${orderCode(r.order_number)}` : ""}`,
+              notes: form.notes || receiptSummary(r) })} onClear={() => setForm({ ...form, receipt: null })} />
             <div className="ad-grid2">
               <Field label="Nome da cliente"><input list="sv-cred-names" {...F("customer")} placeholder="Ex.: Maria Silva" /></Field>
               <Field label="WhatsApp (opcional)"><input inputMode="tel" {...F("phone")} onBlur={(e) => setForm({ ...form, phone: formatPhone(e.target.value) })} placeholder="(41) 99999-9999" /></Field>
@@ -630,5 +634,39 @@ function Credits({ credits, setCredits, draft, clearDraft, setToast, names }) {
         )}
       </Card>
     </>
+  );
+}
+
+const receiptSummary = (r) => {
+  const it = (r.items || []).map((i) => `${Number(i.qty) || 1}× ${String(i.description || "").split(" — ")[0]}`).join(", ");
+  return `${it}${it ? " · " : ""}total ${brl(r.total)}`.slice(0, 240);
+};
+/* escolher o recibo da cliente para preencher o crédito */
+function ReceiptPick({ receipts, chosen, onPick, onClear }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(!chosen);
+  const list = receipts.filter((r) => r.status !== "cancelado")
+    .sort((a, b) => String(b.issue_date || "").localeCompare(String(a.issue_date || "")) || String(b.number).localeCompare(String(a.number)));
+  const t = norm(q).trim();
+  const shown = list.filter((r) => !t || norm(r.customer).includes(t) || norm(r.number).includes(t) || String(r.order_number ?? "") === t.replace(/^#?0*/, "") || digitsOf(r.phone).includes(q.replace(/\D/g, "") || "#")).slice(0, 8);
+  if (chosen && !open) return (
+    <div className="sv-rpick-chosen">
+      <span>📄 Dados do recibo <b>{chosen.number}</b> — {chosen.customer} · {fmtDate(chosen.order_date || chosen.issue_date)} · {brl(chosen.total)}</span>
+      <button className="ad-link" onClick={() => { setOpen(true); onClear(); }}>trocar recibo</button>
+    </div>
+  );
+  if (!list.length) return <p className="ad-muted">Dica: quando houver recibos emitidos, você pode escolher o recibo da cliente aqui para preencher os dados.</p>;
+  return (
+    <div className="sv-rpick">
+      <label className="sv-rpick-lab">Puxar dados de um recibo <span className="ad-muted">(opcional)</span></label>
+      <input className="ad-input" type="search" placeholder="Nome da cliente, nº do recibo ou do pedido" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul className="sv-rpick-list">
+        {shown.length === 0 ? <li className="ad-muted">Nenhum recibo encontrado.</li> : shown.map((r) => (
+          <li key={r.id}><button type="button" onClick={() => { onPick(r); setOpen(false); setQ(""); }}>
+            <b>{r.number}</b><span>{r.customer}</span><span className="ad-muted">{fmtDate(r.order_date || r.issue_date)}{r.order_number != null ? ` · ${orderCode(r.order_number)}` : ""}</span><b>{brl(r.total)}</b>
+          </button></li>
+        ))}
+      </ul>
+    </div>
   );
 }

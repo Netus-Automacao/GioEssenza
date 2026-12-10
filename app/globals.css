@@ -1327,3 +1327,15 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .sv-pos{color:#2f6b3a}
 .sv-neg{color:#9b3a2f}
 .sv-credit-hint{margin:.4rem 0;padding:.45rem .7rem;border-radius:8px;background:#eef6ee;color:#2f6b3a;font-size:.9rem}
+.sv-rpick{margin:0 0 1rem}
+.sv-rpick-lab{display:block;font-weight:600;font-size:.9rem;margin-bottom:.35rem}
+.sv-rpick-list{list-style:none;margin:.4rem 0 0;padding:0;border:1px solid var(--ad-line);border-radius:10px;max-height:16rem;overflow-y:auto;background:#fff}
+.sv-rpick-list li+li{border-top:1px solid var(--ad-line)}
+.sv-rpick-list li.ad-muted{padding:.6rem .75rem}
+.sv-rpick-list button{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:.6rem;align-items:center;width:100%;text-align:left;font:inherit;font-size:.9rem;padding:.55rem .75rem;border:0;background:none;cursor:pointer}
+.sv-rpick-list button:hover{background:var(--ad-soft,#f1f1ec)}
+.sv-rpick-list button span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:600px){.sv-rpick-list button{grid-template-columns:auto minmax(0,1fr) auto}.sv-rpick-list button .ad-muted{grid-column:1/-1;grid-row:2}}
+.sv-rpick-chosen{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:space-between;margin:0 0 1rem;padding:.55rem .75rem;border-radius:10px;background:#eef3ea;font-size:.9rem}
+.sv-credit-form .ad-grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.sv-credit-form .ad-grid2 input{width:100%;min-width:0}
