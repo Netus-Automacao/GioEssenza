@@ -1301,3 +1301,6 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .art-note{display:flex;gap:.6rem;align-items:flex-start;margin:.8rem 0 0;padding:.7rem .9rem;border-radius:12px;background:#FBF1D6;border:1px solid #EBD9A6;font-size:.9rem;line-height:1.45;color:var(--title)}
 .price.big .to-confirm{font-size:1.05rem}
 .choice-row.hint-row{cursor:default;font-size:.9rem;opacity:.85}
+.sv-days{gap:.15rem;overflow-x:auto}
+.sv-days .sv-m{font-size:.62rem}
+@media(max-width:700px){.sv-days .sv-val{display:block;font-size:.56rem}}

@@ -5,16 +5,17 @@ import { brl } from "@/lib/data";
 import { Card, Field } from "./ui";
 import {
   MONTHS, MONTHS_SHORT, STATUS_LABEL, STATUS_HINT, STATUSES, TIER_LABEL, summary, monthly, productRanking, annual, yearsOf, yearComparison,
-  searchStats, inPeriod, periodLabel, fmtDate, todayLocal, localDate, localNoonISO, orderCode, norm, parseMoney, moneyInput, round2, formatPhone, isValid,
+  searchStats, receiptsAsOrders, inPeriod, periodLabel, fmtDate, todayLocal, localDate, localNoonISO, orderCode, norm, parseMoney, moneyInput, round2, formatPhone, isValid,
 } from "@/lib/sales";
 
-const SECTIONS = [["painel", "Painel"], ["pedidos", "Pedidos"], ["produtos", "Produtos"], ["anual", "Fechamento anual"], ["pesquisas", "Pesquisas"]];
+const SECTIONS = [["painel", "Painel"], ["pedidos", "Pedidos"], ["produtos", "Produtos"], ["anual", "Fechamento anual"], ["acessos", "Acessos ao site"], ["pesquisas", "Pesquisas"]];
 const pct = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${String(v).replace(".", ",")}%`);
 const NA = <span className="sv-na">indisponível</span>;
 
 export default function Sales({ prods, setToast, onReceipt }) {
   const [sec, setSec] = useState("painel");
   const [orders, setOrders] = useState(null);
+  const [receipts, setReceipts] = useState([]);
   const [err, setErr] = useState("");
   const now = todayLocal();
   const [period, setPeriod] = useState({ kind: "month", y: +now.slice(0, 4), m: +now.slice(5, 7), from: "", to: "" });
@@ -23,6 +24,9 @@ export default function Sales({ prods, setToast, onReceipt }) {
     const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(10000);
     if (error) { setErr(error.message); setOrders([]); return; }
     setErr(""); setOrders(data);
+    // recibos emitidos sem pedido (vendas pelo WhatsApp / pessoalmente) também são vendas
+    const r = await supabase.from("receipts").select("id,number,order_id,order_number,customer,phone,order_date,issue_date,items,total,status").limit(10000);
+    setReceipts(r.error ? [] : r.data || []);
   }
   useEffect(() => { load(); }, []);
 
@@ -30,8 +34,9 @@ export default function Sales({ prods, setToast, onReceipt }) {
   if (err) {
     return (<><h1 className="ad-h1">Gestão de vendas</h1><p className="ad-alert">{/number|source|column/i.test(err) ? <>Falta atualizar o banco. Rode o arquivo <b>supabase/migration_recibos_gestao.sql</b> no SQL Editor do Supabase e recarregue.</> : `Não foi possível carregar os pedidos: ${err}`}</p></>);
   }
-  const years = yearsOf(orders);
-  const inP = orders.filter((o) => inPeriod(o.created_at, period));
+  const sales = [...orders, ...receiptsAsOrders(receipts, prods)];
+  const years = yearsOf(sales);
+  const inP = sales.filter((o) => inPeriod(o.created_at, period));
   const replace = (row) => setOrders((l) => (l.some((x) => x.id === row.id) ? l.map((x) => (x.id === row.id ? row : x)) : [row, ...l]));
 
   return (
@@ -43,11 +48,12 @@ export default function Sales({ prods, setToast, onReceipt }) {
       <div className="ad-filters sv-sections">
         {SECTIONS.map(([k, l]) => <button key={k} className={sec === k ? "on" : ""} onClick={() => setSec(k)}>{l}</button>)}
       </div>
-      {sec !== "anual" && <PeriodBar p={period} setP={setPeriod} years={years} />}
-      {sec === "painel" && <Panel orders={inP} all={orders} period={period} prods={prods} years={years} go={setSec} />}
-      {sec === "pedidos" && <OrderHistory orders={inP} period={period} prods={prods} setToast={setToast} onReceipt={onReceipt} replace={replace} />}
+      {sec !== "anual" && sec !== "acessos" && <PeriodBar p={period} setP={setPeriod} years={years} />}
+      {sec === "painel" && <Panel orders={inP} all={sales} period={period} prods={prods} years={years} go={setSec} />}
+      {sec === "pedidos" && <OrderHistory orders={inP.filter((o) => o.source !== "recibo")} period={period} prods={prods} setToast={setToast} onReceipt={onReceipt} replace={replace} />}
       {sec === "produtos" && <Products orders={inP} period={period} prods={prods} />}
-      {sec === "anual" && <Annual orders={orders} prods={prods} years={years} />}
+      {sec === "anual" && <Annual orders={sales} prods={prods} years={years} />}
+      {sec === "acessos" && <Visits />}
       {sec === "pesquisas" && <Searches period={period} prods={prods} orders={inP} />}
     </>
   );
@@ -73,20 +79,22 @@ const Kpi = ({ label, value, hint, strong }) => (
 );
 
 function RevenueNote() {
-  return <p className="ad-note sv-revnote">Faturamento = soma dos pedidos não cancelados. O site não registra pagamentos, então esse valor <b>não é o valor efetivamente recebido</b>.</p>;
+  return <p className="ad-note sv-revnote">Faturamento = soma dos pedidos não cancelados e dos recibos emitidos sem pedido (vendas pelo WhatsApp ou pessoalmente). Recibo gerado a partir de um pedido não é somado de novo. O site não registra pagamentos, então esse valor <b>não é o valor efetivamente recebido</b>.</p>;
 }
 
 function Panel({ orders, all, period, prods, years, go }) {
   const s = summary(orders);
+  const rec = summary(orders.filter((o) => o.source === "recibo"));
   const chartYear = period.kind === "month" || period.kind === "year" ? period.y : years[0];
   const rk = productRanking(orders, prods);
   return (
     <>
       <Card title={`Resumo — ${periodLabel(period)}`}>
         <div className="sv-kpis">
-          <Kpi strong label="Faturamento de pedidos" value={brl(s.revenue)} hint={`${s.valid} pedido(s) válido(s)`} />
-          <Kpi label="Pedidos realizados" value={s.placed} hint={`${s.site} pelo site · ${s.manual} manual(is)`} />
-          <Kpi label="Valor médio por pedido" value={s.avg == null ? NA : brl(s.avg)} />
+          <Kpi strong label="Faturamento (pedidos + recibos)" value={brl(s.revenue)} hint={`${s.valid} venda(s) válida(s)`} />
+          <Kpi label="Vendas registradas" value={s.placed} hint={`${s.site} pelo site · ${s.manual} pedido(s) manual(is) · ${s.recibo} recibo(s) avulso(s)`} />
+          <Kpi label="Recibos avulsos" value={brl(rec.revenue)} hint={`${rec.valid} recibo(s) sem pedido no site`} />
+          <Kpi label="Valor médio por venda" value={s.avg == null ? NA : brl(s.avg)} />
           <Kpi label="Novos pedidos" value={s.by.novo} hint={STATUS_HINT.novo} />
           <Kpi label="Em aberto" value={s.by.aprovado} hint={STATUS_HINT.aprovado} />
           <Kpi label="Em produção" value={s.by.producao} />
@@ -134,7 +142,7 @@ function RankTable({ rows, showTier }) {
   return (
     <div className="sv-table-wrap">
       <table className="sv-table">
-        <thead><tr><th>#</th><th>Produto</th><th className="r">Unidades</th><th className="r">Pedidos</th><th className="r">Faturamento</th>{showTier && <th>Faixa</th>}</tr></thead>
+        <thead><tr><th>#</th><th>Produto</th><th className="r">Unidades</th><th className="r">Vendas</th><th className="r">Faturamento</th>{showTier && <th>Faixa</th>}</tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.key}><td>{r.rank ?? "—"}</td><td>{r.name}{!r.inCatalog && <span className="ad-muted"> (fora do catálogo)</span>}</td>
             <td className="r">{r.units}</td><td className="r">{r.orders}</td><td className="r">{brl(r.revenue)}</td>
@@ -152,7 +160,7 @@ function Products({ orders, period, prods }) {
   const counts = { top: 0, mid: 0, low: 0 }; rk.sold.forEach((r) => counts[r.tier]++);
   return (
     <>
-      <Card title={`Ranking de produtos — ${periodLabel(period)}`} desc="Só pedidos não cancelados. Os produtos vendidos são divididos em três faixas pela posição no ranking. Nenhum produto é alterado ou desativado automaticamente.">
+      <Card title={`Ranking de produtos — ${periodLabel(period)}`} desc="Pedidos não cancelados e recibos avulsos (vendas pelo WhatsApp ou pessoalmente). Os produtos vendidos são divididos em três faixas pela posição no ranking. Nenhum produto é alterado ou desativado automaticamente.">
         <div className="ad-filters">
           {[["", `Todos vendidos (${rk.sold.length})`], ["top", `Mais vendidos (${counts.top})`], ["mid", `Intermediários (${counts.mid})`], ["low", `Poucas vendas (${counts.low})`], ["none", `Sem vendas (${rk.unsold.length})`]]
             .map(([k, l]) => <button key={k} className={tier === k ? "on" : ""} onClick={() => setTier(k)}>{l}</button>)}
@@ -179,8 +187,8 @@ function Annual({ orders, prods, years }) {
       <Card title={`Fechamento anual de ${y}`}>
         {a.placed === 0 ? <p className="ad-muted">Nenhum pedido registrado em {y}. Os indicadores aparecem quando houver dados.</p> : (
           <div className="sv-kpis">
-            <Kpi strong label="Faturamento dos pedidos válidos" value={brl(a.revenue)} />
-            <Kpi label="Pedidos realizados" value={a.placed} />
+            <Kpi strong label="Faturamento (pedidos + recibos)" value={brl(a.revenue)} />
+            <Kpi label="Vendas registradas" value={a.placed} hint={`${a.recibo} por recibo avulso`} />
             <Kpi label="Concluídos (finalizados + entregues)" value={a.done} />
             <Kpi label="Entregues" value={a.delivered} />
             <Kpi label="Cancelados" value={a.canceled} />
@@ -389,6 +397,98 @@ function Searches({ period, prods, orders }) {
       </div>
       <Card title="Despertam interesse, mas não venderam" desc="Foram buscados ou visualizados no período e não aparecem em nenhum pedido válido do mesmo período.">
         <List rows={st.interestNoSales} empty="Nenhum produto nessa situação." render={(p) => <li key={p.id}><span>{p.name}</span><b>{p.views} visualização(ões) · {p.searched} busca(s)</b></li>} />
+      </Card>
+    </>
+  );
+}
+
+/* ---------- acessos ao site ---------- */
+const addDays = (d, n) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const pad = (n) => String(n).padStart(2, "0");
+
+function Visits() {
+  const now = todayLocal();
+  const [y, setY] = useState(+now.slice(0, 4));
+  const [m, setM] = useState(+now.slice(5, 7));
+  const [kpi, setKpi] = useState(null);
+  const [days, setDays] = useState(null);
+  const [months, setMonths] = useState(null);
+  const [err, setErr] = useState("");
+
+  const uniq = async (from, to) => {
+    const { data, error } = await supabase.rpc("visit_unique", { p_from: from, p_to: to });
+    if (error) throw error;
+    return Number(data) || 0;
+  };
+  useEffect(() => {
+    const dow = (new Date(`${now}T12:00:00Z`).getUTCDay() + 6) % 7; // segunda = 0
+    Promise.all([
+      uniq(now, now), uniq(addDays(now, -dow), now), uniq(`${now.slice(0, 7)}-01`, now), uniq(`${now.slice(0, 4)}-01-01`, now), uniq("2000-01-01", now),
+    ]).then(([d, w, mo, ye, all]) => setKpi({ d, w, mo, ye, all })).catch((e) => setErr(e.message));
+  }, []);
+  useEffect(() => {
+    setDays(null);
+    const from = `${y}-${pad(m)}-01`, to = `${y}-${pad(m)}-${pad(lastDay(y, m))}`;
+    supabase.rpc("visit_stats", { p_from: from, p_to: to }).then(({ data, error }) => {
+      if (error) return setErr(error.message);
+      const map = new Map((data || []).map((r) => [r.day, r]));
+      setDays(Array.from({ length: lastDay(y, m) }, (_, i) => { const d = `${y}-${pad(m)}-${pad(i + 1)}`; const r = map.get(d); return { d, n: r?.visitors || 0, nw: r?.new_visitors || 0 }; }));
+    });
+  }, [y, m]);
+  useEffect(() => {
+    setMonths(null);
+    Promise.all([...MONTHS.map((_, i) => uniq(`${y}-${pad(i + 1)}-01`, `${y}-${pad(i + 1)}-${pad(lastDay(y, i + 1))}`)), uniq(`${y}-01-01`, `${y}-12-31`)])
+      .then((r) => setMonths({ rows: r.slice(0, 12), year: r[12] })).catch((e) => setErr(e.message));
+  }, [y]);
+
+  if (err) return <p className="ad-alert">{/visit_|function/i.test(err) ? <>Falta atualizar o banco. Rode o arquivo <b>supabase/migration_acessos.sql</b> no SQL Editor do Supabase e recarregue.</> : `Não foi possível carregar os acessos: ${err}`}</p>;
+  const years = []; for (let i = +now.slice(0, 4); i >= 2026; i--) years.push(i);
+  const max = days ? Math.max(...days.map((r) => r.n), 0) : 0;
+  return (
+    <>
+      <Card title="Visitantes do site" desc="Pessoas diferentes que abriram o site no período. Cada pessoa conta uma vez, mesmo que volte várias vezes.">
+        {!kpi ? <p className="ad-muted">Carregando…</p> : (
+          <div className="sv-kpis">
+            <Kpi strong label="Hoje" value={kpi.d} />
+            <Kpi label="Esta semana" value={kpi.w} hint="De segunda até hoje" />
+            <Kpi label={`${MONTHS[+now.slice(5, 7) - 1]}`} value={kpi.mo} hint="Este mês" />
+            <Kpi label={now.slice(0, 4)} value={kpi.ye} hint="Este ano" />
+            <Kpi label="Desde o início da contagem" value={kpi.all} />
+          </div>
+        )}
+        <p className="ad-note">Os seus acessos não entram: o aparelho em que você entra no painel deixa de ser contado, e a internet (IP) usada no painel também é descontada. O IP dos visitantes não é guardado — só um código que não identifica a pessoa. Robôs de busca e prévias de link do WhatsApp não contam. A contagem começou nesta atualização.</p>
+      </Card>
+      <Card title="Visitantes por dia" aside={
+        <div className="sv-period" style={{ margin: 0 }}>
+          <select className="ad-input" value={m} onChange={(e) => setM(+e.target.value)} aria-label="Mês">{MONTHS.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}</select>
+          <select className="ad-input" value={y} onChange={(e) => setY(+e.target.value)} aria-label="Ano">{years.map((x) => <option key={x}>{x}</option>)}</select>
+        </div>}>
+        {!days ? <p className="ad-muted">Carregando…</p> : !max ? <p className="ad-muted">Nenhum visitante registrado em {MONTHS[m - 1].toLowerCase()} de {y}.</p> : (
+          <>
+            <div className="sv-chart sv-days" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(16px, 1fr))` }} role="img" aria-label="Gráfico de visitantes por dia">
+              {days.map((r) => (
+                <div key={r.d} className="sv-col" title={`${fmtDate(r.d)}: ${r.n} visitante(s), ${r.nw} novo(s)`}>
+                  <span className="sv-val">{r.n || ""}</span>
+                  <div className="sv-bar-area"><div className="sv-bar" style={{ height: `${Math.max(r.n ? 3 : 0, (r.n / max) * 100)}%` }} /></div>
+                  <span className="sv-m">{+r.d.slice(8)}</span>
+                </div>
+              ))}
+            </div>
+            <details className="sv-details"><summary>Ver em tabela</summary>
+              <table className="sv-table"><thead><tr><th>Dia</th><th className="r">Visitantes</th><th className="r">Primeira visita</th></tr></thead>
+                <tbody>{days.filter((r) => r.n).map((r) => <tr key={r.d}><td>{fmtDate(r.d)}</td><td className="r">{r.n}</td><td className="r">{r.nw}</td></tr>)}</tbody></table>
+            </details>
+          </>
+        )}
+      </Card>
+      <Card title={`Visitantes por mês — ${y}`} desc={months ? `Total no ano: ${months.year} pessoa(s) diferente(s).` : undefined}>
+        {!months ? <p className="ad-muted">Carregando…</p> : (
+          <div className="sv-table-wrap"><table className="sv-table">
+            <thead><tr><th>Mês</th><th className="r">Visitantes</th></tr></thead>
+            <tbody>{months.rows.map((n, i) => <tr key={i}><td>{MONTHS[i]}</td><td className="r">{n}</td></tr>)}</tbody>
+          </table></div>
+        )}
       </Card>
     </>
   );
