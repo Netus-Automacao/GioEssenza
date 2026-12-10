@@ -17,7 +17,9 @@ import { withTopo, topoPrice, minTopoPrice, topoMissing } from "@/lib/topo";
 
 const suggestions = (f) => String(f.suggestions || "").split("\n").map((x) => x.trim()).filter(Boolean);
 
-export default function ProductView({ settings: s, product: p, categoryName, preview = false }) {
+export default function ProductView({ settings: s, product: p, categoryName, preview = false, onPick = null, seedPhoto = "" }) {
+  // onPick: usado no painel (editar pedido) — em vez de ir para o carrinho, devolve o item montado
+  const putItem = (it) => (onPick ? onPick(it) : addToCart(it));
   const isTopo = !!p.specs?.topo; // orçamento de topo de bolo (foto, descrição, tamanho, modelo, papel)
   const csSpec = p.specs?.custom_size || {};
   const csOnly = !isTopo && !!csSpec.on && !!csSpec.only; // só tamanho personalizado: as opções fixas ficam escondidas
@@ -25,7 +27,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const options = isTopo ? [] : p.options || [];
   const fields = isTopo ? [] : p.custom_fields || [];
   const [topoCfg, setTopoCfg] = useState(null);
-  const [tv, setTv] = useState({ photo: "", ageOn: null, age: "", nameOn: null, name: "", size: null, other: "", shape: null, tiers: null, side: null, metal: null });
+  const [tv, setTv] = useState({ photo: (p.specs?.topo && /referencias\//.test(seedPhoto || "") && seedPhoto) || "", ageOn: null, age: "", nameOn: null, name: "", size: null, other: "", shape: null, tiers: null, side: null, metal: null });
   const [topoTried, setTopoTried] = useState(false);
   useEffect(() => {
     if (!isTopo) return;
@@ -151,7 +153,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const path = tv.photo.split("/referencias/")[1];
     lines.unshift(`Foto de referência: ${path ? `${window.location.origin}/ref/${path}` : tv.photo}`);
     const key = JSON.stringify([p.id, lines]);
-    addToCart({ key, id: p.id, name: p.name, photo: tv.photo || p.photos?.[0] || null, qty, max, price: z ? price : 0, lines, sale_type: "unit", kit_qty: null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: "", ...(z ? {} : { to_confirm: true }) });
+    putItem({ key, id: p.id, name: p.name, photo: tv.photo || p.photos?.[0] || null, qty, max, price: z ? price : 0, lines, sale_type: "unit", kit_qty: null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: "", ...(z ? {} : { to_confirm: true }) });
     setAdded(true); setErr("");
   }
 
@@ -209,7 +211,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const per = !persoOn ? "" : perso.split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" / ");
     if (per) lines.push(`Personalização: ${per}`);
     const key = JSON.stringify([p.id, lines]);
-    addToCart({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price, lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "",
+    putItem({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price, lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "",
       ...(csSel ? { meta: { sheets: csQ.sheets, per: csQ.per, each: csQ.each, paper: csCfg?.paper?.name || "" } } : {}) }); // folhas: só para o painel
     setAdded(true); setErr("");
   }
@@ -457,7 +459,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 <span>{qty}</span>
                 <button onClick={() => setQty(max == null ? qty + 1 : Math.min(max, qty + 1))} aria-label="Aumentar">+</button>
               </div>
-              <button className="btn grow" onClick={add} disabled={preview}>{(isTopo && topoVal == null) || toConfirm ? "Adicionar ao carrinho" : `Adicionar ao carrinho · ${brl(price * qty)}`}</button>
+              <button className="btn grow" onClick={add} disabled={preview && !onPick}>{onPick ? `Salvar no pedido${(isTopo && topoVal == null) || toConfirm ? "" : ` · ${brl(price * qty)}`}` : (isTopo && topoVal == null) || toConfirm ? "Adicionar ao carrinho" : `Adicionar ao carrinho · ${brl(price * qty)}`}</button>
             </div>
           )}
           {added && (

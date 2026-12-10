@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import ProductView from "@/components/ProductView";
 import { supabase } from "@/lib/supabase";
-import { brl } from "@/lib/data";
+import { brl, saleLabel } from "@/lib/data";
 import { formatPhone, waNumber } from "@/lib/sales";
 import { sendWa } from "@/lib/wa";
 import { Card } from "./ui";
@@ -23,6 +24,7 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState("abertos");
   const [open, setOpen] = useState(null);
+  const [editing, setEditing] = useState(null); // pedido em edição
 
   async function load() {
     const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(500);
@@ -96,6 +98,8 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
           </>
         )}
       </Card>
+      {editing && <EditOrder o={editing} settings={settings} setToast={setToast} onClose={() => setEditing(null)}
+        onSave={async (fields) => { await update(editing, fields, "Pedido atualizado"); setEditing(null); }} />}
       {compose && (
         <div className="ad-modal crop" role="dialog" aria-label="Mensagem para o cliente">
           <div className="crop-panel">
@@ -164,6 +168,7 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
                         {Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                       </select>
                       {o.status !== "novo" && <button className="ad-btn ghost" onClick={() => advance(o, o.status)}>Enviar mensagem ({STATUS[o.status].toLowerCase()})</button>}
+                      <button className="ad-btn ghost" onClick={() => setEditing(o)}>Editar pedido</button>
                       <button className="ad-btn ghost" onClick={async () => { await navigator.clipboard.writeText(o.message); setToast("Pedido copiado"); }}>Copiar pedido</button>
                       {o.phone && <button className="ad-btn ghost" onClick={() => sendWa(o.phone)}>Conversar no WhatsApp</button>}
                       {o.status !== "cancelado" && <button className="ad-btn ghost danger" onClick={() => advance(o, "cancelado")}>Cancelar</button>}
@@ -177,5 +182,116 @@ export default function Orders({ setToast, onCount, settings, saveSettings }) {
         )}
       </Card>
     </>
+  );
+}
+
+/* ---------- editar pedido ---------- */
+// item do carrinho (montado na página do produto) → item do pedido, igual ao que o site grava
+const toOrderItem = (x) => ({ id: x.id, name: x.name, qty: x.qty, price: x.price, lines: x.lines, photo: x.photo, label: saleLabel(x, x.qty),
+  ...(x.to_confirm ? { to_confirm: true } : {}), ...(x.meta ? { meta: { ...x.meta, sheets: x.meta.sheets * x.qty } } : {}) });
+const num = (v) => { const n = parseFloat(String(v ?? "").replace(/\./g, "").replace(",", ".")); return isFinite(n) ? n : 0; };
+const money = (v) => (Number(v) || 0).toFixed(2).replace(".", ",");
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// refaz o bloco dos itens e o total na mensagem do pedido (a que vai no WhatsApp e no "Copiar pedido")
+function rebuildMessage(msg, items, total) {
+  const block = [];
+  items.forEach((x, i) => {
+    block.push(`• *Item ${i + 1}: ${x.name}*`, `• *Quantidade:* ${x.label}`);
+    (x.lines || []).filter((l) => !/^Kit:/.test(l)).forEach((l) => {
+      const t = l.replace(/::/g, ":"); const k = t.indexOf(":");
+      block.push(k > 0 ? `• *${t.slice(0, k).trim()}:* ${t.slice(k + 1).trim()}` : `• ${t}`);
+    });
+    block.push(x.to_confirm && !x.price ? "• *Valor:* a confirmar pelo WhatsApp" : x.qty > 1 ? `• *Valor:* ${brl(x.price)} cada (subtotal ${brl(x.price * x.qty)})` : `• *Valor:* ${brl(x.price)}`, "");
+  });
+  const L = String(msg || "").split("\n");
+  const a = L.findIndex((l) => l.includes("*DADOS DO PEDIDO*"));
+  const b = L.findIndex((l, i) => i > a && /VALOR TOTAL/.test(l));
+  if (a < 0 || b < 0) return [...block, `*VALOR TOTAL: ${brl(total)}*`].join("\n");
+  return [...L.slice(0, a + 2), ...block, L[b - 1], `*VALOR TOTAL: ${brl(total)}*`, ...L.slice(b + 1)].join("\n");
+}
+
+function EditOrder({ o, settings, setToast, onClose, onSave }) {
+  const [items, setItems] = useState(() => (o.items || []).map((it) => ({ ...it, priceTxt: money(it.price), qtyTxt: String(it.qty || 1), linesTxt: (it.lines || []).join("\n") })));
+  const [picking, setPicking] = useState(null); // { k: índice do item (ou "new"), product }
+  const [plist, setPlist] = useState(null);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { supabase.from("products").select("id,name,active").order("name").then(({ data }) => setPlist(data || [])); }, []);
+
+  const clean = items.map((it) => {
+    const qty = Math.max(1, Math.round(num(it.qtyTxt)) || 1);
+    const { priceTxt, qtyTxt, linesTxt, ...rest } = it;
+    return { ...rest, qty, price: round2(num(priceTxt)), lines: String(linesTxt).split("\n").map((l) => l.trim()).filter(Boolean),
+      label: /unidade/.test(it.label || "") || !it.label ? `${qty} unidade${qty > 1 ? "s" : ""}` : it.qty === qty ? it.label : it.label.replace(/^\d+/, String(qty)) };
+  });
+  const total = round2(clean.reduce((a, it) => a + it.price * it.qty, 0));
+  const setIt = (k, o2) => setItems(items.map((x, j) => (j === k ? { ...x, ...o2 } : x)));
+
+  async function openProduct(k, id) {
+    const { data, error } = await supabase.from("products").select("*").eq("id", id).maybeSingle();
+    if (error || !data) return setToast("Produto não encontrado no catálogo. Edite o item à mão.");
+    setPicking({ k, product: data, photo: k === "new" ? "" : items[k]?.photo || "" });
+  }
+  function picked(x) {
+    const it = toOrderItem(x);
+    const row = { ...it, priceTxt: money(it.price), qtyTxt: String(it.qty), linesTxt: it.lines.join("\n") };
+    setItems(picking.k === "new" ? [...items, row] : items.map((y, j) => (j === picking.k ? row : y)));
+    setPicking(null); setQ("");
+    setToast("Item atualizado. Confira e toque em Salvar pedido.");
+  }
+  async function save() {
+    if (!clean.length) return setToast("O pedido precisa ter pelo menos um item.");
+    setBusy(true);
+    await onSave({ items: clean, total, message: rebuildMessage(o.message, clean, total) });
+    setBusy(false);
+  }
+
+  if (picking) return (
+    <div className="ad-modal" role="dialog" aria-label="Montar item pelo produto">
+      <div className="ad-modal-bar"><strong>Monte o item como o cliente faria e toque em “Salvar no pedido”</strong><button className="ad-btn ghost" onClick={() => setPicking(null)}>Voltar</button></div>
+      <div className="ad-modal-body">
+        <ProductView settings={settings} product={picking.product} categoryName="" preview onPick={picked} seedPhoto={picking.photo} />
+      </div>
+    </div>
+  );
+  const shown = (plist || []).filter((p) => q.trim() && p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))).slice(0, 8);
+  return (
+    <div className="ad-modal" role="dialog" aria-label="Editar pedido">
+      <div className="ad-modal-bar"><strong>Editar pedido de {o.customer}</strong><button className="ad-btn ghost" onClick={onClose}>Fechar sem salvar</button></div>
+      <div className="ad-modal-body ad-edit-order">
+        <p className="ad-note">Use <b>Refazer pelo produto</b> para abrir a página do produto e escolher as opções certas (o valor é calculado como no site). Se preferir, ajuste o texto, a quantidade e o valor à mão.</p>
+        {items.map((it, k) => (
+          <div key={k} className="ad-eo-item">
+            <div className="ad-eo-head">
+              <strong>Item {k + 1}: {it.name}</strong>
+              <div className="ad-row">
+                {it.id && <button className="ad-btn sm" onClick={() => openProduct(k, it.id)}>Refazer pelo produto</button>}
+                <button className="ad-btn ghost sm danger" onClick={() => setItems(items.filter((_, j) => j !== k))}>Remover item</button>
+              </div>
+            </div>
+            <label className="ad-field"><span>Detalhes do item (uma informação por linha)</span>
+              <textarea rows={Math.min(10, Math.max(3, it.linesTxt.split("\n").length + 1))} value={it.linesTxt} onChange={(e) => setIt(k, { linesTxt: e.target.value })} />
+            </label>
+            <div className="ad-eo-nums">
+              <label className="ad-field"><span>Quantidade</span><input className="ad-input" inputMode="numeric" value={it.qtyTxt} onChange={(e) => setIt(k, { qtyTxt: e.target.value })} /></label>
+              <label className="ad-field"><span>Valor unitário (R$)</span><input className="ad-input" inputMode="decimal" value={it.priceTxt} onChange={(e) => setIt(k, { priceTxt: e.target.value })} onBlur={(e) => setIt(k, { priceTxt: money(num(e.target.value)) })} /></label>
+              <span className="ad-eo-sub">Subtotal<b>{brl(clean[k].price * clean[k].qty)}</b></span>
+            </div>
+          </div>
+        ))}
+        <div className="ad-eo-add">
+          <label className="ad-field"><span>Adicionar outro produto ao pedido</span>
+            <input className="ad-input" type="search" placeholder="Digite o nome do produto" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          {shown.length > 0 && <ul className="ad-eo-list">{shown.map((p) => <li key={p.id}><button onClick={() => openProduct("new", p.id)}>{p.name}{!p.active && <span className="ad-muted"> (inativo)</span>}</button></li>)}</ul>}
+        </div>
+        <div className="ad-savebar static">
+          <span>Novo total do pedido: <b>{brl(total)}</b> <span className="ad-muted">(antes {brl(o.total)})</span></span>
+          <button className="ad-btn ghost" onClick={onClose}>Cancelar</button>
+          <button className="ad-btn" onClick={save} disabled={busy}>{busy ? "Salvando…" : "Salvar pedido"}</button>
+        </div>
+      </div>
+    </div>
   );
 }
