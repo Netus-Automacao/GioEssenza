@@ -1364,3 +1364,8 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .ad-eo-list li+li{border-top:1px solid var(--ad-line)}
 .ad-eo-list button{width:100%;text-align:left;padding:.55rem .75rem;border:0;background:none;font:inherit;cursor:pointer}
 @media(max-width:600px){.ad-eo-nums{grid-template-columns:1fr 1fr}.ad-eo-sub{grid-column:1/-1}}
+/* aviso da opção escolhida (ex.: trazer a certidão junto com a caderneta) */
+.v-note{margin:.55rem 0 0;padding:.6rem .8rem;border-radius:10px;background:color-mix(in srgb,var(--primary) 9%,var(--bg));border-left:3px solid var(--primary);font-size:.9rem;line-height:1.4;white-space:pre-line}
+.ad-vmore{margin-top:.6rem;border-top:1px dashed var(--ad-line);padding-top:.5rem}
+.ad-vmore summary{cursor:pointer;font-size:.88rem;font-weight:600;opacity:.8}
+.ad-vmore .ad-field{margin-top:.5rem}

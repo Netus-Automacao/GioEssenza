@@ -114,6 +114,24 @@ function Variations({ value, onChange, photos, stockOn }) {
             ))}
           </div>
           <button type="button" className="ad-link" onClick={() => setG(gi, { values: [...g.values, { label: "", price: "", stock: "", photo: "", available: true }] })}>+ Adicionar opção</button>
+          <details className="ad-vmore" open={!!(g.when?.group || g.values.some((v) => v.note))}>
+            <summary>Mais opções deste grupo</summary>
+            <label className="ad-field"><span>Mostrar este grupo só quando…</span>
+              <div className="ad-row">
+                <select value={g.when?.group || ""} onChange={(e) => setG(gi, { when: e.target.value ? { group: e.target.value, match: g.when?.match || "" } : undefined })}>
+                  <option value="">Sempre mostrar</option>
+                  {value.filter((x, i) => i !== gi && x.name.trim()).map((x) => <option key={x.name} value={x.name.trim()}>em “{x.name.trim()}” a opção escolhida tiver…</option>)}
+                </select>
+                {g.when?.group && <input className="ad-input grow" placeholder="Palavra da opção (ex.: reforma)" value={g.when.match || ""} onChange={(e) => setG(gi, { when: { ...g.when, match: e.target.value } })} />}
+              </div>
+              <em>Ex.: “Incluir certidão” só aparece quando em “Tipo de caderneta” a opção tiver “reforma”. Quando aparece, a escolha é obrigatória.</em>
+            </label>
+            {g.values.map((v, vi) => v.label.trim() && (
+              <label key={vi} className="ad-field"><span>Aviso ao escolher “{String(v.label).split("\n")[0]}” (opcional)</span>
+                <textarea rows={2} value={v.note || ""} onChange={(e) => setV(gi, vi, { note: e.target.value })} placeholder="Aparece para o cliente logo abaixo das opções" />
+              </label>
+            ))}
+          </details>
         </div>
       ))}
       <button type="button" className="ad-btn ghost" onClick={() => onChange([...value, { name: "", price_mode: "replace", values: [{ label: "", price: "", stock: "", photo: "", available: true }] }])}>+ Novo grupo de variação</button>
