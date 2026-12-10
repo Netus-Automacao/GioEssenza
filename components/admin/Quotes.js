@@ -1,7 +1,7 @@
 "use client";
 /* Painel → Orçamentos: papelaria personalizada (aproveitamento da folha), encadernação (receitas),
    insumos, papéis vendidos por folha e custos e regras. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl, withDefaults, paymentLists } from "@/lib/data";
 import { withTopo } from "@/lib/topo";
@@ -503,6 +503,50 @@ function Papelaria({ db, setToast, storeName }) {
 }
 
 /* ---------- itens (insumo + quantidade), usado em receitas e papéis ---------- */
+/* escolha do insumo com campo de pesquisa (a lista pode ser longa) */
+function InsumoPicker({ value, insumos, cats, onPick, autoOpen }) {
+  const [open, setOpen] = useState(!!autoOpen);
+  const [t, setT] = useState("");
+  const [hi, setHi] = useState(0);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("touchstart", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("touchstart", close); };
+  }, [open]);
+  const words = norm(t).split(/\s+/).filter(Boolean);
+  const groups = cats.map(([cat, lab]) => [lab, insumos.filter((i) => i.category === cat && words.every((w) => norm(i.name).includes(w)))]).filter(([, l]) => l.length);
+  const flat = groups.flatMap(([, l]) => l);
+  const pick = (i) => { onPick(i.id); setOpen(false); setT(""); };
+  const key = (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, flat.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+    else if (e.key === "Enter") { e.preventDefault(); if (flat[hi]) pick(flat[hi]); }
+    else if (e.key === "Escape") setOpen(false);
+  };
+  let n = -1;
+  return (
+    <div className="q-pick" ref={box}>
+      <button type="button" className={`q-pick-btn${value ? "" : " empty"}`} onClick={() => { setOpen(!open); setHi(0); }}>{value ? value.name : "Escolha o insumo…"}</button>
+      {open && (
+        <div className="q-pick-pop">
+          <input autoFocus type="search" placeholder="Pesquisar insumo… (ex.: caneca)" value={t} onChange={(e) => { setT(e.target.value); setHi(0); }} onKeyDown={key} aria-label="Pesquisar insumo" />
+          <div className="q-pick-list" role="listbox">
+            {groups.length === 0 ? <p className="q-pick-none">Nenhum insumo encontrado. Cadastre em Insumos.</p> : groups.map(([lab, l]) => (
+              <div key={lab}><div className="q-pick-cat">{lab}</div>
+                {l.map((i) => { n++; const me = n; return (
+                  <button type="button" key={i.id} role="option" aria-selected={value?.id === i.id} className={`q-pick-opt${me === hi ? " hi" : ""}${value?.id === i.id ? " on" : ""}`} onMouseEnter={() => setHi(me)} onClick={() => pick(i)}>{i.name}</button>
+                ); })}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ItemsEditor({ items, setItems, insumos, cats = CATS, label = "Materiais" }) {
   const by = Object.fromEntries(insumos.map((i) => [i.id, i]));
   const c = itemsCost(items, insumos);
@@ -512,10 +556,8 @@ function ItemsEditor({ items, setItems, insumos, cats = CATS, label = "Materiais
         const ins = by[it.insumo_id];
         return (
           <div key={k} className="q-item">
-            <select value={it.insumo_id || ""} onChange={(e) => setItems(items.map((x, j) => (j === k ? { ...x, insumo_id: e.target.value } : x)))}>
-              {!ins && <option value="">Escolha o insumo…</option>}
-              {cats.map(([cat, lab]) => <optgroup key={cat} label={lab}>{insumos.filter((i) => i.category === cat).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>)}
-            </select>
+            <InsumoPicker value={ins} insumos={insumos} cats={cats} autoOpen={!ins && k === items.length - 1}
+              onPick={(id) => setItems(items.map((x, j) => (j === k ? { ...x, insumo_id: id } : x)))} />
             <input inputMode="decimal" value={it.qty} onChange={(e) => setItems(items.map((x, j) => (j === k ? { ...x, qty: e.target.value } : x)))} aria-label="Quantidade" />
             <span className="q-item-cost">{ins ? `× ${brl(unitCost(ins))} = ${brl(c.lines[k].total)}` : ""}</span>
             <button className="ad-btn ghost sm danger" onClick={() => setItems(items.filter((_, j) => j !== k))} aria-label="Remover">✕</button>
