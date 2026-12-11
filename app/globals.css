@@ -1369,3 +1369,15 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .ad-vmore{margin-top:.6rem;border-top:1px dashed var(--ad-line);padding-top:.5rem}
 .ad-vmore summary{cursor:pointer;font-size:.88rem;font-weight:600;opacity:.8}
 .ad-vmore .ad-field{margin-top:.5rem}
+/* painel: artes para clientes com marca d'água */
+.ca-drop{border:2px dashed var(--ad-line);border-radius:12px;padding:1.2rem;text-align:center;cursor:pointer;opacity:.85;font-size:.92rem}
+.ca-drop.busy{cursor:progress;opacity:1;font-weight:600}
+.ca-grid{list-style:none;margin:.8rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.7rem}
+.ca-grid li{border:1px solid var(--ad-line);border-radius:10px;padding:.4rem;background:#fff;display:flex;flex-direction:column;gap:.35rem}
+.ca-grid li.on{box-shadow:0 0 0 2px var(--ad-accent,#556b3a)}
+.ca-thumb{border:0;padding:0;background:#f3f1ec;border-radius:6px;aspect-ratio:1;cursor:pointer;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.ca-thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.ca-name{font-size:.75rem;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ca-actions{display:flex;gap:.3rem;align-items:center;justify-content:space-between}
+.ca-preview{margin-top:1rem}
+.ca-preview canvas{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--ad-line);background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}

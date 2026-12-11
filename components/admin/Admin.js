@@ -10,6 +10,7 @@ import Products from "./Products";
 import Categories from "./Categories";
 import Orders from "./Orders";
 import Arts from "./Arts";
+import ClientArts from "./ClientArts";
 import Miolos from "./Miolos";
 import Receipts from "./Receipts";
 import Sales from "./Sales";
@@ -19,7 +20,7 @@ import NewVersion from "./NewVersion";
 const TABS = [
   ["dashboard", "Visão geral"], ["produtos", "Produtos"], ["pedidos", "Pedidos"], ["recibos", "Recibos"], ["vendas", "Gestão de vendas"], ["orcamentos", "Orçamentos"],
   ["loja", "Identidade da loja"], ["banner", "Banner de destaque"], ["cores", "Cores e fontes"],
-  ["horarios", "Horário de funcionamento"], ["entrega", "Entrega e retirada"], ["pagamento", "Pagamento"], ["sobre", "Sobre nós"], ["avaliacoes", "Avaliações"], ["politicas", "Políticas"], ["categorias", "Categorias"], ["artes", "Artes disponíveis"], ["miolos", "Miolos disponíveis"],
+  ["horarios", "Horário de funcionamento"], ["entrega", "Entrega e retirada"], ["pagamento", "Pagamento"], ["sobre", "Sobre nós"], ["avaliacoes", "Avaliações"], ["politicas", "Políticas"], ["categorias", "Categorias"], ["artes", "Artes disponíveis"], ["miolos", "Miolos disponíveis"], ["marca", "Artes com marca d'água"],
 ];
 const go = (t) => window.history.pushState(null, "", `/admin/${t}`);
 
@@ -153,7 +154,7 @@ function Dashboard({ initialTab }) {
   }
 
   const props = { s: draft, set, save, cats, prods, setToast, setTab };
-  const isSettings = !["produtos", "categorias", "pedidos", "recibos", "vendas", "orcamentos"].includes(tab);
+  const isSettings = !["produtos", "categorias", "pedidos", "recibos", "vendas", "orcamentos", "marca"].includes(tab);
 
   return (
     <div className="ad">
@@ -183,6 +184,7 @@ function Dashboard({ initialTab }) {
         {tab === "orcamentos" && <Quotes setToast={setToast} storeName={saved.name || "Gio Essenza"} />}
         {tab === "categorias" && <Categories cats={cats} setCats={setCats} prods={prods} setToast={setToast} setTab={setTab} />}
         {tab === "miolos" && <Miolos settings={saved} saveSettings={save} setToast={setToast} />}
+        {tab === "marca" && <ClientArts settings={saved} saveSettings={save} setToast={setToast} />}
         {tab === "artes" && <Arts settings={saved} saveSettings={save} setToast={setToast} />}
         {tab === "produtos" && <Products key={newProduct} startNew={newProduct > 0} settings={saved} cats={cats} prods={prods} setProds={setProds} setToast={setToast} setTab={setTab} />}
         {isSettings && (dirty || saving) && (
