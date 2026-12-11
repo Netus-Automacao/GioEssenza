@@ -65,6 +65,7 @@ export default function ClientArts({ settings, saveSettings, setToast }) {
   const [q, setQ] = useState("");
   const input = useRef(null);
   const prev = useRef(null);
+  const lastName = useRef("");
   const dirty = JSON.stringify(cfg) !== JSON.stringify({ text: cfg0.text ?? (settings.name || ""), strength: cfg0.strength || "media", size: cfg0.size || "media", mode: cfg0.mode || "mosaico" });
 
   async function load() {
@@ -94,18 +95,41 @@ export default function ClientArts({ settings, saveSettings, setToast }) {
     return () => { off = true; };
   }, [sel, cfg, urls, files]);
 
-  async function upload(list) {
-    const ok = [...list].filter((f) => ACCEPT.test(f.type));
+  // Ctrl+V em qualquer lugar da aba: o recorte da tela (print) vira arte, sem precisar salvar o arquivo
+  useEffect(() => {
+    const onPaste = (e) => {
+      if (e.target?.closest?.("input, textarea")) return; // colando texto num campo
+      const imgs = [...(e.clipboardData?.items || [])].filter((i) => i.kind === "file" && ACCEPT.test(i.type)).map((i) => i.getAsFile()).filter(Boolean);
+      if (!imgs.length) return;
+      e.preventDefault(); upload(imgs, true);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
+  async function pasteButton() {
+    try {
+      const items = await navigator.clipboard.read();
+      const imgs = [];
+      for (const it of items) { const t = it.types.find((x) => ACCEPT.test(x)); if (t) imgs.push(new File([await it.getType(t)], "print.png", { type: t })); }
+      if (!imgs.length) return setToast("Não há imagem copiada. Recorte a tela (Windows + Shift + S) e tente de novo.");
+      upload(imgs, true);
+    } catch { setToast("Use Ctrl + V nesta página para colar o recorte."); }
+  }
+  async function upload(list, pasted = false) {
+    const stamp = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }).replace(/\D/g, "").slice(0, 14);
+    const ok = [...list].filter((f) => ACCEPT.test(f.type)).map((f, i) => (pasted ? new File([f], `recorte-${stamp()}${i ? `-${i + 1}` : ""}.${/jpe?g/i.test(f.type) ? "jpg" : /webp/i.test(f.type) ? "webp" : "png"}`, { type: f.type }) : f));
     if (!ok.length) return setToast("Envie imagens PNG, JPG ou WEBP.");
     setBusy(`Enviando ${ok.length} arte(s)…`);
     for (const f of ok) {
       const name = `${Date.now().toString(36)}-${slug(f.name) || "arte"}`;
+      lastName.current = name;
       const { error } = await supabase.storage.from(BUCKET).upload(name, f, { contentType: f.type, upsert: false });
       if (error) { setBusy(""); return setToast("Não foi possível enviar: " + error.message); }
     }
-    setBusy(""); setToast(ok.length > 1 ? `${ok.length} artes salvas` : "Arte salva");
+    setBusy(""); setToast(pasted ? "Recorte colado e salvo — toque em “Baixar com marca”" : ok.length > 1 ? `${ok.length} artes salvas` : "Arte salva");
     if (input.current) input.current.value = "";
     await load();
+    if (ok.length === 1) setSel(lastName.current);
   }
   async function download(f) {
     try {
@@ -155,10 +179,10 @@ export default function ClientArts({ settings, saveSettings, setToast }) {
       </Card>
 
       <Card title="Artes para clientes" desc="Jogue aqui as artes prontas (PNG, JPG ou WEBP). Elas ficam guardadas só no painel. Toque numa arte para ver a prévia com a marca d'água e baixar."
-        aside={<button className="ad-btn" onClick={() => input.current?.click()} disabled={!!busy}>+ Enviar artes</button>}>
+        aside={<div className="ad-row"><button className="ad-btn ghost" onClick={pasteButton} disabled={!!busy}>Colar recorte</button><button className="ad-btn" onClick={() => input.current?.click()} disabled={!!busy}>+ Enviar artes</button></div>}>
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
         <div className={`ca-drop${busy ? " busy" : ""}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files); }} onClick={() => !busy && input.current?.click()}>
-          {busy || "Arraste as artes para cá ou toque para escolher"}
+          {busy || <>Arraste as artes para cá, toque para escolher ou <b>cole um recorte da tela com Ctrl + V</b></>}
         </div>
         {files && files.length > 6 && <input className="ad-input" style={{ width: "100%", margin: ".6rem 0" }} type="search" placeholder="Pesquisar pelo nome do arquivo" value={q} onChange={(e) => setQ(e.target.value)} />}
         {files === null ? <p className="ad-muted">Carregando…</p> : !files.length ? <p className="ad-muted">Nenhuma arte enviada ainda.</p> : (
