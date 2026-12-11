@@ -93,7 +93,7 @@ function SheetSvg({ sheet: sh, L }) {
 const PIECE = { name: "", shape: "ret", w: "", h: "", qty: "", paper: "", paperName: "" };
 const OTHER = "__outro"; // papel fora da lista: nome digitado; custo calculado como o primeiro papel
 const EMPTY = { mode: "folha", title: "", units: "", details: "", customer: "", phone: "", sheetItems: [{ ...PIECE }],
-  prints: [{ ...PIECE }], items: [], extras: [], ready: [], readyExtras: [], minutes: "", margin: "", final: "" };
+  prints: [{ ...PIECE }], items: [], extras: [], ready: [], readyExtras: [], minutes: "", margin: "", final: "", urgent: false, urgentFee: "" };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const PROD_CATS = CATS.filter(([k]) => k !== "pronto"), READY_CATS = CATS.filter(([k]) => k === "pronto");
 
@@ -111,7 +111,16 @@ function piece(p, papers, cfg) {
     sheetCost: itemsCost(paper?.items, cfg.__insumos).total, minutes: sheets * num(paper?.minutes_sheet) };
 }
 
+// taxa de pedido emergencial (entrega no mesmo dia): soma ao valor do orçamento, nos dois modos
+const urgentFee = (f, cfg) => (f.urgent ? round2(num(f.urgentFee !== "" && f.urgentFee != null ? f.urgentFee : cfg.urgentFee ?? 10)) : 0);
 function calcQuote(f, db) {
+  const Q = calcBase(f, db);
+  const fee = urgentFee(f, db.cfg);
+  if (!fee || Q.total <= 0) return { ...Q, base: Q.total, urgent: 0 };
+  const total = round2(Q.total + fee);
+  return { ...Q, base: Q.total, urgent: fee, total, profit: Q.profit + fee, profitPct: total > 0 ? ((Q.profit + fee) / total) * 100 : 0 };
+}
+function calcBase(f, db) {
   const { cfg, insumos } = db;
   const c2 = { ...cfg, __insumos: insumos };
   const papers = db.papers.filter((p) => p.active);
@@ -167,7 +176,8 @@ export function quoteMsg(q, storeName = "", tpl = {}) {
   const nome = q.customer ? String(q.customer).trim().split(/\s+/)[0] : "";
   const out = [];
   if (fillMsg(T.open, nome, storeName)) out.push(fillMsg(T.open, nome, storeName), "");
-  (q.items || []).forEach((it, i) => {
+  const fees = (q.items || []).filter((it) => it.fee), main = (q.items || []).filter((it) => !it.fee);
+  main.forEach((it, i) => {
     out.push(`*Item ${i + 1}*`, `Produto: *${it.product}*`);
     if (it.size) out.push(`Tamanho: ${it.size}`);
     out.push(`Quantidade: ${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`);
@@ -177,18 +187,25 @@ export function quoteMsg(q, storeName = "", tpl = {}) {
     out.push(`Valor: ${brl(it.value)}`, "");
   });
   if (q.details?.trim()) out.push(`Observações: ${q.details.trim()}`, "");
+  fees.forEach((it) => out.push(`*${it.product}:* ${brl(it.value)}`));
+  if (fees.length) out.push("");
   out.push(`*Valor total: ${brl(q.total)}*`);
   const end = [fillMsg(T.close, nome, storeName), fillMsg(T.bye, nome, storeName)].filter(Boolean);
   if (end.length) out.push("", ...end);
   return out.join("\n");
 }
 // resultado do cálculo → itens (produto, tamanho, quantidade, papel, valor), um por item/peça
+const URGENT_LABEL = "Taxa de pedido emergencial (para o mesmo dia)";
 function quoteItems(Q, title) {
+  const fee = Q.urgent ? [{ product: URGENT_LABEL, qty: 1, value: Q.urgent, fee: true }] : [];
+  return [...quoteItemsBase(Q, title), ...fee];
+}
+function quoteItemsBase(Q, title) {
   return Q.mode === "folha"
     ? Q.items.filter((p) => p.sheets).map((p) => ({ product: `${p.name || "Item"}${p.round ? " redondo" : ""}`,
       size: p.round ? `${fmt(p.w, 1)} cm de diâmetro` : `${fmt(p.w, 1)} × ${fmt(p.h, 1)} cm`, qty: p.qty, paper: p.paper?.name || "", value: round2(p.price),
       meta: { sheets: p.sheets, per: p.L.per, paper: p.paper?.name || "" } }))
-    : [{ product: title, qty: Q.units, value: Q.total, each: Q.units > 1 ? Q.total / Q.units : 0,
+    : [{ product: title, qty: Q.units, value: Q.base ?? Q.total, each: Q.units > 1 ? (Q.base ?? Q.total) / Q.units : 0,
       specs: Q.prints.filter((p) => p.sheets).map((p) => printDesc(p)) }];
 }
 // formulário salvo → formulário atual (orçamentos antigos: modo produto e "peças por unidade" → total de peças)
@@ -223,7 +240,7 @@ function ApproveQuote({ q, db, onClose, onDone, setToast, storeName }) {
   async function create() {
     if (d.customer.trim().length < 2) return setToast("Informe o nome do cliente.");
     const digits = d.phone.replace(/\D/g, "");
-    const items = m.items.map((it) => ({ id: null, name: it.product, qty: 1, price: round2(num(it.value)), label: `${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`,
+    const items = m.items.map((it) => it.fee ? { id: null, name: it.product, qty: 1, price: round2(num(it.value)), label: "taxa", lines: [] } : ({ id: null, name: it.product, qty: 1, price: round2(num(it.value)), label: `${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`,
       lines: [it.size && `Tamanho: ${it.size}`, it.paper && `Papel: ${it.paper}`, ...(it.specs || [])].filter(Boolean), ...(it.meta ? { meta: it.meta } : {}) }));
     const row = { customer: d.customer.trim(), phone: digits ? (digits.length <= 11 ? "55" + digits : digits) : "", items, total,
       delivery: d.delivery, payment: d.payment, condition: d.condition, wanted_date: d.wanted_date || null, doubts: d.info.trim(), theme: "",
@@ -240,7 +257,7 @@ function ApproveQuote({ q, db, onClose, onDone, setToast, storeName }) {
       <Card title={`Orçamento nº ${q.number} → pedido`} desc="Confira os itens e complete o que falta. O pedido entra em Pedidos como “Novo” e segue o fluxo normal até o recibo."
         aside={<button className="ad-btn ghost sm" onClick={onClose}>Fechar</button>}>
         <div className="q-approve-items">
-          {m.items.map((it, i) => (
+          {m.items.map((it, i) => it.fee ? <p key={i} className="q-urgent-line">{it.product}: <strong>{brl(it.value)}</strong></p> : (
             <div key={i} className="ad-order-item">
               <strong>Item {i + 1}: {it.product}</strong>
               <span>Quantidade: {it.qty} unidade{Number(it.qty) === 1 ? "" : "s"}</span>
@@ -392,6 +409,12 @@ function Papelaria({ db, setToast, storeName }) {
               <Field label="WhatsApp (opcional)"><input inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} onBlur={(e) => set({ phone: formatPhone(e.target.value) })} /></Field>
             </div>
             <Field label="Detalhes para o cliente (opcional)"><input value={f.details} onChange={(e) => set({ details: e.target.value })} /></Field>
+            <div className={`q-urgent${f.urgent ? " on" : ""}`}>
+              <label className="q-urgent-check"><input type="checkbox" checked={!!f.urgent} onChange={(e) => set({ urgent: e.target.checked })} /> <span><b>Pedido emergencial</b> — o cliente quer para o mesmo dia</span></label>
+              {f.urgent && <Field label="Taxa emergencial (R$)" hint={`Padrão em Custos e regras: ${brl(num(cfg.urgentFee ?? 10))}. Pode mudar só para este orçamento.`}>
+                <input inputMode="decimal" value={f.urgentFee !== "" && f.urgentFee != null ? f.urgentFee : String(num(cfg.urgentFee ?? 10)).replace(".", ",")} onChange={(e) => set({ urgentFee: e.target.value })} />
+              </Field>}
+            </div>
           </Card>
 
           {folha ? (
@@ -433,6 +456,7 @@ function Papelaria({ db, setToast, storeName }) {
               {Q.total <= 0 ? <p className="ad-muted">{folha ? "Preencha tamanho, quantidade e papel de um item." : "Informe a quantidade de produtos e adicione o que vai nele."}</p> : <>
                 {Q.sheets > 0 && <p className="q-big"><strong>{Q.sheets}</strong> folha{Q.sheets > 1 ? "s" : ""} no total</p>}
                 <p className="q-price">Valor para o cliente <strong>{brl(Q.total)}</strong></p>
+                {Q.urgent > 0 && <p className="ad-muted q-urgent-line">Inclui taxa emergencial de {brl(Q.urgent)} ({brl(Q.base)} + {brl(Q.urgent)})</p>}
                 {!folha && Q.units > 1 && <p className="ad-muted">{brl(Q.each)} cada ({Q.units} produtos)</p>}
                 {folha ? <>
                   <dl className="q-dl">
@@ -801,7 +825,7 @@ function Regras({ db, setDb, setToast, storeName }) {
   const r = rates(c);
   const a = usableArea(c.sheet);
   async function save() {
-    const data = { ...c, salary: num(c.salary), hours: num(c.hours), margin: num(c.margin), prepMinutes: num(c.prepMinutes), loss: num(c.loss),
+    const data = { ...c, salary: num(c.salary), hours: num(c.hours), margin: num(c.margin), prepMinutes: num(c.prepMinutes), loss: num(c.loss), urgentFee: num(c.urgentFee ?? 10),
       sheetTiers: cleanTiers(c.sheetTiers),
       fixed: (c.fixed || []).filter(([n]) => String(n).trim()).map(([n, v]) => [String(n).trim(), num(v)]),
       sheet: Object.fromEntries(Object.entries(c.sheet).map(([k, v]) => [k, num(v)])) };
@@ -840,6 +864,7 @@ function Regras({ db, setDb, setToast, storeName }) {
         <div className="ad-grid2">
           <Field label="Margem de lucro desejada (% do preço)" hint="Usada no preço sugerido"><input inputMode="decimal" value={c.margin} onChange={(e) => set({ margin: e.target.value })} /></Field>
           <Field label="Preparo por orçamento de papelaria (min)" hint="Arte, montagem do arquivo no Silhouette…"><input inputMode="decimal" value={c.prepMinutes} onChange={(e) => set({ prepMinutes: e.target.value })} /></Field>
+          <Field label="Taxa de pedido emergencial (R$)" hint="Somada quando o orçamento é marcado como emergencial (para o mesmo dia). Dá para mudar em cada orçamento."><input inputMode="decimal" value={c.urgentFee ?? 10} onChange={(e) => set({ urgentFee: e.target.value })} /></Field>
           <Field label="Perda padrão dos materiais (%)" hint="Folhas que estragam, sobras de corte. Cada insumo pode ter a sua perda (aba Insumos)."><input inputMode="decimal" value={c.loss} onChange={(e) => set({ loss: e.target.value })} /></Field>
         </div>
       </Card>
