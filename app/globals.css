@@ -1389,3 +1389,15 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .q-urgent-check input{margin-top:.2rem}
 .q-urgent .ad-field{margin-top:.5rem;max-width:16rem}
 .q-urgent-line{color:#9a5b12}
+
+/* Arte para a confecção (cliente envia a arte / criação cobrada) */
+.art-send{border-radius:14px}
+.art-send.need .art-send-opt:not(.on){border-color:#B4532A;background:#FBEFEA}
+.art-send-opts{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.art-send-opt{display:flex;flex-direction:column;gap:.15rem;align-items:flex-start;padding:.8rem .9rem;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:inherit;color:var(--text);text-align:left;cursor:pointer}
+.art-send-opt strong{font-weight:600;color:var(--title);line-height:1.25}
+.art-send-opt span{font-size:.85rem;opacity:.75}
+.art-send-opt.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 8%,#fff);box-shadow:0 0 0 1px var(--primary)}
+.art-send-wa{display:flex;align-items:center;gap:.5rem;margin-top:.7rem;cursor:pointer}
+.art-send-wa input{width:1.1rem;height:1.1rem;accent-color:var(--primary)}
+.art-send-note{margin:.8rem 0 0;padding:.7rem .9rem;border-radius:12px;background:var(--soft);border-left:4px solid var(--primary);line-height:1.5;font-size:.95rem}

@@ -275,12 +275,16 @@ function Specs({ value, onChange }) {
         <div className="ad-grid2">
           <Field label="Condição">
             <select value={sp.arte?.tipo || ""} onChange={(e) => set("arte", { tipo: e.target.value })}>
-              <option value="">Não informar</option><option value="inclusa">Arte inclusa</option><option value="nao">Arte não inclusa</option><option value="custom">Condições personalizadas</option>
+              <option value="">Não informar</option><option value="inclusa">Arte inclusa</option><option value="nao">Arte não inclusa</option><option value="custom">Condições personalizadas</option><option value="envio">Cliente envia a arte (criação cobrada à parte)</option>
             </select>
           </Field>
+          {sp.arte?.tipo === "envio" && <Field label="Valor para criar a arte (R$)"><input type="number" min="0" step="0.5" placeholder="12" value={sp.arte?.fee ?? ""} onChange={(e) => set("arte", { fee: e.target.value })} /></Field>}
+          {sp.arte?.tipo === "envio" && <Field label="Alterações incluídas na criação"><input type="number" min="0" placeholder="2" value={sp.arte?.alteracoes || ""} onChange={(e) => set("arte", { alteracoes: e.target.value })} /></Field>}
+          {sp.arte?.tipo === "envio" && <Field label="Valor por alteração a mais (R$)"><input type="number" min="0" step="0.5" placeholder="8" value={sp.arte?.extra ?? ""} onChange={(e) => set("arte", { extra: e.target.value })} /></Field>}
           {sp.arte?.tipo === "inclusa" && <Field label="Alterações incluídas"><input type="number" min="0" value={sp.arte?.alteracoes || ""} onChange={(e) => set("arte", { alteracoes: e.target.value })} /></Field>}
         </div>
-        {sp.arte?.tipo && <Field label={sp.arte.tipo === "custom" ? "Descreva as condições" : "Observações"}><input value={sp.arte?.obs || ""} onChange={(e) => set("arte", { obs: e.target.value })} /></Field>}
+        {sp.arte?.tipo === "envio" && <p className="ad-note">Na página do produto o cliente escolhe “Já tenho a arte” (envia pelo site ou pelo WhatsApp) ou “Preciso que criem a arte” (soma o valor acima). Substitui a foto de referência e o aviso de arte inclusa.</p>}
+        {sp.arte?.tipo && sp.arte.tipo !== "envio" && <Field label={sp.arte.tipo === "custom" ? "Descreva as condições" : "Observações"}><input value={sp.arte?.obs || ""} onChange={(e) => set("arte", { obs: e.target.value })} /></Field>}
       </div>
       <p className="ad-note">Tudo aqui é opcional. Só aparece no catálogo o que for preenchido.</p>
     </div>

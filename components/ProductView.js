@@ -6,7 +6,7 @@ import { usePickerBack, closePicker } from "./usePickerBack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, uploadReference } from "@/lib/supabase";
 import { mioloFits } from "@/lib/miolos";
-import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE, artExtraNote } from "@/lib/data";
+import { brl, hasPromo, productAvailable, valueAvailable, cssVars, unitPrice, maxQty, saleBadge, specSections, filled, kitOptions, kitUnit, importantText, PRAZO_NOTE, artExtraNote, artSend } from "@/lib/data";
 import { addToCart } from "@/lib/cart";
 import { logView } from "@/lib/track";
 import CartButton from "./CartButton";
@@ -69,6 +69,18 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   // fora das etiquetas escolares, o cliente escolhe uma arte do catálogo OU envia uma foto de referência (obrigatório um dos dois)
   const refOn = !isTopo && !!p.specs?.art_ref; // botão "foto de referência" ligado no cadastro
   const [artRef, setArtRef] = useState("");
+  const AS = isTopo ? null : artSend(p);       // cliente envia a arte pronta; criar a arte é cobrado
+  const [artMode, setArtMode] = useState("");  // "tenho" | "criar"
+  const [artWa, setArtWa] = useState(false);   // vai mandar a arte pelo WhatsApp
+  const [artFile, setArtFile] = useState("");  // arte pronta enviada pelo site
+  const [fileBusy, setFileBusy] = useState(false);
+  async function pickArtFile(e) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    setFileBusy(true); setErr("");
+    try { setArtFile(await uploadReference(f, true)); setArtWa(false); setNeed(""); setAdded(false); } catch (er) { setErr(er.message); }
+    setFileBusy(false);
+  }
   const [refBusy, setRefBusy] = useState(false);
   async function pickRef(e) {
     const f = e.target.files?.[0]; e.target.value = "";
@@ -121,7 +133,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const basePrice = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
   const topoVal = isTopo && topoCfg ? topoPrice(topoCfg, tv) : null;
   const toConfirm = isTopo && tv.size === "outro"; // valor a confirmar pelo WhatsApp
-  const price = isTopo ? topoVal ?? 0 : csSel ? (csQ?.fits ? csQ.price : 0) : basePrice;
+  const price = (isTopo ? topoVal ?? 0 : csSel ? (csQ?.fits ? csQ.price : 0) : basePrice) + (AS && artMode === "criar" ? AS.fee : 0);
   const setTopo = (o) => { setTv((x) => ({ ...x, ...o })); setErr(""); setAdded(false); };
   const max = maxQty(p, sel);
   const available = productAvailable(p) && (max == null || max > 0);
@@ -188,7 +200,11 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       setNeed("miolo"); document.getElementById("row-miolo")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr("Escolha o miolo.");
     }
-    if (refOn && artFolder && !art && !artRef) {
+    if (AS && (!artMode || (artMode === "tenho" && !artFile && !artWa))) {
+      setNeed("arte"); document.getElementById("row-arte")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return setErr(!artMode ? "Conte se você já tem a arte ou se precisa que a gente crie." : "Envie a sua arte aqui ou marque que vai enviar pelo WhatsApp.");
+    }
+    if (!AS && refOn && artFolder && !art && !artRef) {
       setNeed("arte"); document.getElementById("row-arte")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr(`Escolha ${artWhat(p.specs)} no catálogo ou envie uma foto de referência.`);
     }
@@ -213,8 +229,13 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       else vals.forEach((v, u) => v && lines.push(`${f.label} — unidade ${u + 1}: ${v}`));
     });
     if (miolo) lines.push(`Miolo: ${[miolo.product, miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
-    if (art) lines.push(`Arte: ${art.label} (${art.gallery})`);
-    if (!art && artRef) {
+    if (AS && artMode === "tenho") lines.push(artFile ? `Arte pronta do cliente: ${artFile.includes("/referencias/") ? `${window.location.origin}/ref/${artFile.split("/referencias/")[1]}` : artFile}` : "Arte pronta do cliente: vai enviar pelo WhatsApp");
+    if (AS && artMode === "criar") {
+      lines.push(`Criação da arte (+${brl(AS.fee)}) — inclui até ${AS.n} ${AS.n === 1 ? "alteração" : "alterações"}${AS.extra > 0 ? `; a partir da ${AS.n + 1}ª, +${brl(AS.extra)} por alteração` : ""}`);
+      if (artRef) lines.push(`Referência para a arte: ${artRef.includes("/referencias/") ? `${window.location.origin}/ref/${artRef.split("/referencias/")[1]}` : artRef}`);
+    }
+    if (AS) { /* arte tratada acima */ } else if (art) lines.push(`Arte: ${art.label} (${art.gallery})`);
+    if (!AS && !art && artRef) {
       const path = artRef.split("/referencias/")[1];
       lines.push(`Referência da arte (foto do cliente): ${path ? `${window.location.origin}/ref/${path}` : artRef}`);
     }
@@ -407,7 +428,57 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           {mioloOpen && <MioloPicker miolos={fitMiolos} chosen={miolo} mark={s.arts?.watermark || ""} onClose={closePicker}
             onPick={(m) => { setMiolo(m); setNeed(""); setErr(""); setAdded(false); closePicker(); }} />}
 
-          {(artFolder || refOn) && (
+          {AS && (
+            <fieldset id="row-arte" className={`pick art-send${need === "arte" ? " need" : ""}`}>
+              <legend>Arte para a confecção</legend>
+              <div className="art-send-opts">
+                <button type="button" className={`art-send-opt${artMode === "tenho" ? " on" : ""}`} onClick={() => { setArtMode("tenho"); setNeed(""); setErr(""); setAdded(false); }} aria-pressed={artMode === "tenho"}>
+                  <strong>Já tenho a arte</strong><span>sem custo</span>
+                </button>
+                <button type="button" className={`art-send-opt${artMode === "criar" ? " on" : ""}`} onClick={() => { setArtMode("criar"); setNeed(""); setErr(""); setAdded(false); }} aria-pressed={artMode === "criar"}>
+                  <strong>Preciso que criem a arte</strong><span>+ {brl(AS.fee)}</span>
+                </button>
+              </div>
+              {artMode === "tenho" && (artFile ? (
+                <div className="choice-row done">
+                  <img src={artFile} alt="" />
+                  <div><strong>Sua arte foi enviada</strong><small>Vamos confeccionar com essa arte</small></div>
+                  <span className="choice-acts">
+                    <label className="link-btn">Trocar<input type="file" accept="image/*" onChange={pickArtFile} hidden /></label>
+                    <button type="button" className="link-btn" onClick={() => { setArtFile(""); setAdded(false); }}>Remover</button>
+                  </span>
+                </div>
+              ) : <>
+                <label className={`choice-row${need === "arte" ? " need" : ""}${fileBusy ? " busy" : ""}`}>
+                  <input type="file" accept="image/*" onChange={pickArtFile} hidden disabled={fileBusy} />
+                  <span className="choice-ico" aria-hidden="true">📤</span>
+                  <strong>{fileBusy ? "Enviando a arte…" : "Enviar minha arte aqui"}</strong><span className="choice-go" aria-hidden="true">›</span>
+                </label>
+                <label className="art-send-wa"><input type="checkbox" checked={artWa} onChange={(e) => { setArtWa(e.target.checked); setNeed(""); setErr(""); setAdded(false); }} /> Vou enviar a arte pelo WhatsApp</label>
+                <small className="hint">A arte precisa vir pronta para a confecção, em boa qualidade (de preferência PNG ou PDF pelo WhatsApp).</small>
+              </>)}
+              {artMode === "criar" && <>
+                <p className="art-send-note">A criação da arte inclui até <strong>{AS.n} {AS.n === 1 ? "alteração" : "alterações"}</strong>.{AS.extra > 0 ? <> A partir da {AS.n + 1}ª alteração, é cobrado <strong>{brl(AS.extra)}</strong> por alteração.</> : null}</p>
+                {artRef ? (
+                  <div className="choice-row done">
+                    <img src={artRef} alt="" />
+                    <div><strong>Sua referência</strong><small>A gente cria a arte a partir dela</small></div>
+                    <span className="choice-acts">
+                      <label className="link-btn">Trocar<input type="file" accept="image/*" onChange={pickRef} hidden /></label>
+                      <button type="button" className="link-btn" onClick={() => { setArtRef(""); setAdded(false); }}>Remover</button>
+                    </span>
+                  </div>
+                ) : (
+                  <label className={`choice-row${refBusy ? " busy" : ""}`}>
+                    <input type="file" accept="image/*" onChange={pickRef} hidden disabled={refBusy} />
+                    <span className="choice-ico" aria-hidden="true">📷</span>
+                    <strong>{refBusy ? "Enviando a imagem…" : "Enviar um modelo de referência"}</strong><span className="tag">opcional</span><span className="choice-go" aria-hidden="true">›</span>
+                  </label>
+                )}
+              </>}
+            </fieldset>
+          )}
+          {!AS && (artFolder || refOn) && (
             art ? (
               <div className="choice-row done">
                 <img src={art.thumb} alt="" />
