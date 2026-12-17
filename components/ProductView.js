@@ -63,7 +63,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [mode, setMode] = useState({});       // campo -> "single" | "each"
   const [cf, setCf] = useState({});           // "campo-unidade" -> texto
   const [perso, setPerso] = useState("");
-  const persoOn = !isTopo && !!p.specs?.perso_field; // campo livre de nome/frase: só quando ligado no cadastro do produto
+  const persoBase = !isTopo && !!p.specs?.perso_field; // campo livre de nome/frase: só quando ligado no cadastro do produto
   const artFolder = isTopo ? "" : p.specs?.art_folder || "";
   const [art, setArt] = useState(null);       // arte escolhida no catálogo
   // fora das etiquetas escolares, o cliente escolhe uma arte do catálogo OU envia uma foto de referência (obrigatório um dos dois)
@@ -71,6 +71,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [artRef, setArtRef] = useState("");
   const AS = isTopo ? null : artSend(p);       // cliente envia a arte pronta; criar a arte é cobrado
   const [artMode, setArtMode] = useState("");  // "tenho" | "criar"
+  // com "Cliente envia a arte", a personalização só existe quando a loja cria a arte (arte pronta vai como está)
+  const persoOn = persoBase && (!AS || artMode === "criar");
   const [artFile, setArtFile] = useState("");  // arte pronta enviada pelo site
   const [fileBusy, setFileBusy] = useState(false);
   async function pickArtFile(e) {
@@ -530,8 +532,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
 
           {persoOn && (
             <fieldset className="pick perso">
-              <legend>Descreva a personalização <em>(opcional)</em></legend>
-              <textarea className="opt-input" rows={2} maxLength={300} value={perso}
+              <legend>{AS ? "Descreva o que você quer na arte" : "Descreva a personalização"} <em>(opcional)</em></legend>
+              <textarea className="opt-input" rows={2} maxLength={300} value={perso} placeholder={AS ? "Ex.: com a minha logo, meu Instagram e meu telefone" : undefined}
                 onChange={(e) => { setPerso(e.target.value); setErr(""); setAdded(false); }} />
               {perso.length > 240 && <small className="count">{perso.length}/300</small>}
             </fieldset>
