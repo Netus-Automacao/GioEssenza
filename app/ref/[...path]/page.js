@@ -27,7 +27,7 @@ export default function Page({ params }) {
       <p>Foto de referência do pedido</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt="Foto de referência enviada pelo cliente" />
-      <a className="btn ghost" href={url} download>Baixar a imagem</a>
+      <a className="btn ghost" href={`${url}?download=`} download>Baixar a imagem</a>
     </main>
   );
 }

@@ -71,14 +71,13 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const [artRef, setArtRef] = useState("");
   const AS = isTopo ? null : artSend(p);       // cliente envia a arte pronta; criar a arte é cobrado
   const [artMode, setArtMode] = useState("");  // "tenho" | "criar"
-  const [artWa, setArtWa] = useState(false);   // vai mandar a arte pelo WhatsApp
   const [artFile, setArtFile] = useState("");  // arte pronta enviada pelo site
   const [fileBusy, setFileBusy] = useState(false);
   async function pickArtFile(e) {
     const f = e.target.files?.[0]; e.target.value = "";
     if (!f) return;
     setFileBusy(true); setErr("");
-    try { setArtFile(await uploadReference(f, true)); setArtWa(false); setNeed(""); setAdded(false); } catch (er) { setErr(er.message); }
+    try { setArtFile(await uploadReference(f, true)); setNeed(""); setAdded(false); } catch (er) { setErr(er.message); }
     setFileBusy(false);
   }
   const [refBusy, setRefBusy] = useState(false);
@@ -200,9 +199,9 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       setNeed("miolo"); document.getElementById("row-miolo")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr("Escolha o miolo.");
     }
-    if (AS && (!artMode || (artMode === "tenho" && !artFile && !artWa))) {
+    if (AS && (!artMode || (artMode === "tenho" && !artFile) || (artMode === "criar" && !artRef))) {
       setNeed("arte"); document.getElementById("row-arte")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return setErr(!artMode ? "Conte se você já tem a arte ou se precisa que a gente crie." : "Envie a sua arte aqui ou marque que vai enviar pelo WhatsApp.");
+      return setErr(!artMode ? "Conte se você já tem a arte ou se precisa que a gente crie." : artMode === "tenho" ? "Adicione a sua arte para a confecção." : "Envie um modelo de referência para a criação da arte.");
     }
     if (!AS && refOn && artFolder && !art && !artRef) {
       setNeed("arte"); document.getElementById("row-arte")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -229,7 +228,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       else vals.forEach((v, u) => v && lines.push(`${f.label} — unidade ${u + 1}: ${v}`));
     });
     if (miolo) lines.push(`Miolo: ${[miolo.product, miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
-    if (AS && artMode === "tenho") lines.push(artFile ? `Arte pronta do cliente: ${artFile.includes("/referencias/") ? `${window.location.origin}/ref/${artFile.split("/referencias/")[1]}` : artFile}` : "Arte pronta do cliente: vai enviar pelo WhatsApp");
+    if (AS && artMode === "tenho") lines.push(`Arte pronta do cliente: ${artFile.includes("/referencias/") ? `${window.location.origin}/ref/${artFile.split("/referencias/")[1]}` : artFile}`);
     if (AS && artMode === "criar") {
       lines.push(`Criação da arte (+${brl(AS.fee)}) — inclui até ${AS.n} ${AS.n === 1 ? "alteração" : "alterações"}${AS.extra > 0 ? `; a partir da ${AS.n + 1}ª, +${brl(AS.extra)} por alteração` : ""}`);
       if (artRef) lines.push(`Referência para a arte: ${artRef.includes("/referencias/") ? `${window.location.origin}/ref/${artRef.split("/referencias/")[1]}` : artRef}`);
@@ -429,7 +428,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
             onPick={(m) => { setMiolo(m); setNeed(""); setErr(""); setAdded(false); closePicker(); }} />}
 
           {AS && (
-            <fieldset id="row-arte" className={`pick art-send${need === "arte" ? " need" : ""}`}>
+            <fieldset id="row-arte" className={`pick art-send${need === "arte" && !artMode ? " need" : ""}`}>
               <legend>Arte para a confecção</legend>
               <div className="art-send-opts">
                 <button type="button" className={`art-send-opt${artMode === "tenho" ? " on" : ""}`} onClick={() => { setArtMode("tenho"); setNeed(""); setErr(""); setAdded(false); }} aria-pressed={artMode === "tenho"}>
@@ -452,10 +451,9 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 <label className={`choice-row${need === "arte" ? " need" : ""}${fileBusy ? " busy" : ""}`}>
                   <input type="file" accept="image/*" onChange={pickArtFile} hidden disabled={fileBusy} />
                   <span className="choice-ico" aria-hidden="true">📤</span>
-                  <strong>{fileBusy ? "Enviando a arte…" : "Enviar minha arte aqui"}</strong><span className="choice-go" aria-hidden="true">›</span>
+                  <strong>{fileBusy ? "Enviando a arte…" : "Adicione sua arte aqui"}</strong><span className="choice-go" aria-hidden="true">›</span>
                 </label>
-                <label className="art-send-wa"><input type="checkbox" checked={artWa} onChange={(e) => { setArtWa(e.target.checked); setNeed(""); setErr(""); setAdded(false); }} /> Vou enviar a arte pelo WhatsApp</label>
-                <small className="hint">A arte precisa vir pronta para a confecção, em boa qualidade (de preferência PNG ou PDF pelo WhatsApp).</small>
+                <small className="hint">Envio da arte para a confecção: mande a arte pronta, no arquivo original (PNG ou JPG). Ela é salva sem perder qualidade.</small>
               </>)}
               {artMode === "criar" && <>
                 <p className="art-send-note">A criação da arte inclui até <strong>{AS.n} {AS.n === 1 ? "alteração" : "alterações"}</strong>.{AS.extra > 0 ? <> A partir da {AS.n + 1}ª alteração, é cobrado <strong>{brl(AS.extra)}</strong> por alteração.</> : null}</p>
@@ -469,11 +467,14 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                     </span>
                   </div>
                 ) : (
-                  <label className={`choice-row${refBusy ? " busy" : ""}`}>
-                    <input type="file" accept="image/*" onChange={pickRef} hidden disabled={refBusy} />
-                    <span className="choice-ico" aria-hidden="true">📷</span>
-                    <strong>{refBusy ? "Enviando a imagem…" : "Enviar um modelo de referência"}</strong><span className="tag">opcional</span><span className="choice-go" aria-hidden="true">›</span>
-                  </label>
+                  <>
+                    <label className={`choice-row${need === "arte" ? " need" : ""}${refBusy ? " busy" : ""}`}>
+                      <input type="file" accept="image/*" onChange={pickRef} hidden disabled={refBusy} />
+                      <span className="choice-ico" aria-hidden="true">📷</span>
+                      <strong>{refBusy ? "Enviando a imagem…" : "Enviar um modelo de referência"}</strong><span className="choice-go" aria-hidden="true">›</span>
+                    </label>
+                    <small className="hint">Mande a imagem de uma arte que você viu e gostou, para criarmos a sua parecida.</small>
+                  </>
                 )}
               </>}
             </fieldset>
