@@ -104,14 +104,14 @@ export default function CartView({ settings: s }) {
                     {x.sale_type === "kit" && x.kit_qty && <small>Kit com {x.kit_qty} {x.kit_unit || "unidades"}</small>}
                     {x.lines.map((l, i) => <small key={i}>{l}</small>)}
                     <div className="cart-row">
-                      <div className="qty">
+                      {x.art_fee ? <small>1 arte</small> : <div className="qty">
                         <button onClick={() => setQty(x.key, x.qty - 1)} aria-label="Diminuir">−</button>
                         <span>{x.qty}</span>
                         <button onClick={() => setQty(x.key, x.qty + 1)} disabled={x.max != null && x.qty >= x.max} aria-label="Aumentar">+</button>
-                      </div>
+                      </div>}
                       <strong>{x.to_confirm ? "Valor a confirmar" : brl(x.price * x.qty)}</strong>
                     </div>
-                    <button className="link-btn" onClick={() => removeItem(x.key)}>Remover</button>
+                    {!x.art_fee && <button className="link-btn" onClick={() => removeItem(x.key)}>Remover</button>}
                   </div>
                 </li>
               ))}

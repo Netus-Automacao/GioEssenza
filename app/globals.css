@@ -1399,3 +1399,4 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .art-send-opt span{font-size:.85rem;opacity:.75}
 .art-send-opt.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 8%,#fff);box-shadow:0 0 0 1px var(--primary)}
 .art-send-note{margin:.8rem 0 0;padding:.7rem .9rem;border-radius:12px;background:var(--soft);border-left:4px solid var(--primary);line-height:1.5;font-size:.95rem}
+.art-send-one{display:block;margin-top:.55rem}

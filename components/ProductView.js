@@ -132,7 +132,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const basePrice = useMemo(() => unitPrice(priced, sel, opt), [sel, opt, p, kitIdx]);
   const topoVal = isTopo && topoCfg ? topoPrice(topoCfg, tv) : null;
   const toConfirm = isTopo && tv.size === "outro"; // valor a confirmar pelo WhatsApp
-  const price = (isTopo ? topoVal ?? 0 : csSel ? (csQ?.fits ? csQ.price : 0) : basePrice) + (AS && artMode === "criar" ? AS.fee : 0);
+  const price = isTopo ? topoVal ?? 0 : csSel ? (csQ?.fits ? csQ.price : 0) : basePrice;
+  const artFee = AS && artMode === "criar" ? AS.fee : 0; // cobrado 1 vez por arte, não por unidade
   const setTopo = (o) => { setTv((x) => ({ ...x, ...o })); setErr(""); setAdded(false); };
   const max = maxQty(p, sel);
   const available = productAvailable(p) && (max == null || max > 0);
@@ -229,8 +230,9 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     });
     if (miolo) lines.push(`Miolo: ${[miolo.product, miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
     if (AS && artMode === "tenho") lines.push(`Arte pronta do cliente: ${artFile.includes("/referencias/") ? `${window.location.origin}/ref/${artFile.split("/referencias/")[1]}` : artFile}`);
+    const artTerms = AS ? `inclui até ${AS.n} ${AS.n === 1 ? "alteração" : "alterações"}${AS.extra > 0 ? `; a partir da ${AS.n + 1}ª, +${brl(AS.extra)} por alteração` : ""}` : "";
     if (AS && artMode === "criar") {
-      lines.push(`Criação da arte (+${brl(AS.fee)}) — inclui até ${AS.n} ${AS.n === 1 ? "alteração" : "alterações"}${AS.extra > 0 ? `; a partir da ${AS.n + 1}ª, +${brl(AS.extra)} por alteração` : ""}`);
+      lines.push(`Arte: criação pela loja (1 arte, cobrada à parte)`);
       if (artRef) lines.push(`Referência para a arte: ${artRef.includes("/referencias/") ? `${window.location.origin}/ref/${artRef.split("/referencias/")[1]}` : artRef}`);
     }
     if (AS) { /* arte tratada acima */ } else if (art) lines.push(`Arte: ${art.label} (${art.gallery})`);
@@ -241,8 +243,10 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     const per = !persoOn ? "" : perso.split(/\n+/).map((t) => t.trim()).filter(Boolean).join(" / ");
     if (per) lines.push(`Personalização: ${per}`);
     const key = JSON.stringify([p.id, lines]);
-    putItem({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price, lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "",
+    putItem({ key, id: p.id, name: p.name, photo: p.photos?.[0] || null, qty, max, price: onPick && artFee ? Math.round((price + artFee / qty) * 100) / 100 : price, lines: onPick && artFee ? [...lines, `Criação da arte: ${brl(artFee)} (${artTerms})`] : lines, sale_type: p.sale_type || "unit", kit_qty: kit ? kitQty : p.kit_qty || null, kit_unit: kitUnit(p), prazo: p.specs?.prazo || "", sale_note: p.sale_note || "",
       ...(csSel ? { meta: { sheets: csQ.sheets, per: csQ.per, each: csQ.each, paper: csCfg?.paper?.name || "" } } : {}) }); // folhas: só para o painel
+    if (artFee && !onPick) addToCart({ key: `${key}#arte`, parent: key, id: p.id, name: `Criação da arte — ${p.name}`, photo: artRef || null, qty: 1, max: 1, price: artFee,
+      lines: [`1 arte para o item acima — ${artTerms}`], sale_type: "unit", kit_qty: null, kit_unit: "", prazo: "", sale_note: "", art_fee: true });
     setAdded(true); setErr("");
   }
 
@@ -295,7 +299,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           <div className="price big">
             {toConfirm ? <strong className="to-confirm">Valor a confirmar pelo WhatsApp</strong> : <>
             {((isTopo && topoVal == null) || (csOnly && !csQ?.fits)) && <small className="from">a partir de </small>}
-            <strong>{brl(isTopo && topoVal == null ? (topoCfg ? minTopoPrice(topoCfg) : Number(p.price) || 0) : csOnly && !csQ?.fits ? (minTierPrice(csSpec.tiers) ?? Number(p.price)) : price)}</strong>
+            <strong>{brl(isTopo && topoVal == null ? (topoCfg ? minTopoPrice(topoCfg) : Number(p.price) || 0) : csOnly && !csQ?.fits ? (minTierPrice(csSpec.tiers) ?? Number(p.price)) : price + artFee)}</strong>
             {hasPromo(p) && <><s>{brl(p.price)}</s><span className="badge promo">Promoção</span></>}
             </>}
           </div>
@@ -438,6 +442,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                   <strong>Preciso que criem a arte</strong><span>+ {brl(AS.fee)}</span>
                 </button>
               </div>
+              <small className="hint art-send-one">Cada pedido é de <strong>1 arte</strong>, com 1 imagem. Para artes diferentes, adicione cada uma ao carrinho separadamente{AS.fee > 0 ? <> (cada arte criada custa {brl(AS.fee)})</> : null}.</small>
               {artMode === "tenho" && (artFile ? (
                 <div className="choice-row done">
                   <img src={artFile} alt="" />
@@ -542,7 +547,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
                 <span>{qty}</span>
                 <button onClick={() => setQty(max == null ? qty + 1 : Math.min(max, qty + 1))} aria-label="Aumentar">+</button>
               </div>
-              <button className="btn grow" onClick={add} disabled={preview && !onPick}>{onPick ? `Salvar no pedido${(isTopo && topoVal == null) || toConfirm ? "" : ` · ${brl(price * qty)}`}` : (isTopo && topoVal == null) || toConfirm ? "Adicionar ao carrinho" : `Adicionar ao carrinho · ${brl(price * qty)}`}</button>
+              <button className="btn grow" onClick={add} disabled={preview && !onPick}>{onPick ? `Salvar no pedido${(isTopo && topoVal == null) || toConfirm ? "" : ` · ${brl(price * qty + artFee)}`}` : (isTopo && topoVal == null) || toConfirm ? "Adicionar ao carrinho" : `Adicionar ao carrinho · ${brl(price * qty + artFee)}`}</button>
             </div>
           )}
           {added && (
