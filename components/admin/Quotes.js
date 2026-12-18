@@ -8,6 +8,7 @@ import { withTopo } from "@/lib/topo";
 import { formatPhone, waNumber, orderCode } from "@/lib/sales";
 import { sendWa } from "@/lib/wa";
 import { Card, Field } from "./ui";
+import SiteOrder from "./SiteOrder";
 import { num, round2, unitCost, baseCost, lossOf, applyLoss, withConfig, rates, suggested, itemsCost, recipeCost, layout, sheetQuote, usableArea, markZone, DEFAULT_CONFIG, cleanTiers, tierPrice, tierIndex, tierLabel } from "@/lib/orc";
 
 /* Aba de produtos com receita: Gio = encadernação; 55 Personalizados = canecas */
@@ -180,16 +181,17 @@ export function quoteMsg(q, storeName = "", tpl = {}) {
   main.forEach((it, i) => {
     out.push(`*Item ${i + 1}*`, `Produto: *${it.product}*`);
     if (it.size) out.push(`Tamanho: ${it.size}`);
-    out.push(`Quantidade: ${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`);
+    out.push(`Quantidade: ${it.qtyLabel || `${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`}`);
     if (it.paper) out.push(`Papel: ${it.paper}`);
     (it.specs || []).forEach((x) => out.push(`• ${x}`));
     if (it.each) out.push(`Valor unitário: ${brl(it.each)}`);
-    out.push(`Valor: ${brl(it.value)}`, "");
+    out.push(it.toConfirm && !num(it.value) ? "Valor: a confirmar" : `Valor: ${brl(it.value)}`, "");
   });
   if (q.details?.trim()) out.push(`Observações: ${q.details.trim()}`, "");
+  if (q.extra?.length) out.push(...q.extra, "");
   fees.forEach((it) => out.push(`*${it.product}:* ${brl(it.value)}`));
   if (fees.length) out.push("");
-  out.push(`*Valor total: ${brl(q.total)}*`);
+  out.push(q.toConfirm ? `*Valor total: ${num(q.total) > 0 ? `${brl(q.total)} + ` : ""}${q.toConfirm > 1 ? "itens" : "item"} a confirmar*` : `*Valor total: ${brl(q.total)}*`);
   const end = [fillMsg(T.close, nome, storeName), fillMsg(T.bye, nome, storeName)].filter(Boolean);
   if (end.length) out.push("", ...end);
   return out.join("\n");
@@ -223,7 +225,8 @@ function savedMsg(q, db) {
     if (items.length && Math.abs(items.reduce((t, it) => t + num(it.value), 0) - num(q.total)) > 0.01 && items.length === 1) items[0].value = num(q.total);
   }
   if (!items?.length) items = [{ product: q.data?.title || q.data?.desc || "Produto", qty: q.data?.units || 1, value: q.total }];
-  return { customer: q.customer, phone: q.phone, details: q.data?.details, total: q.total, items };
+  return { customer: q.customer, phone: q.phone, details: q.data?.details, extra: q.data?.extra, total: q.total, items,
+    toConfirm: (q.data?.orderItems || []).filter((it) => it.to_confirm).length };
 }
 
 /* Orçamento aprovado pelo cliente → pedido na aba Pedidos (etapa "Novo"), com cada item e suas especificações.
@@ -234,17 +237,18 @@ function ApproveQuote({ q, db, onClose, onDone, setToast, storeName }) {
   useEffect(() => { supabase.from("settings").select("data").eq("id", 1).maybeSingle().then(({ data }) => setS(withDefaults(data?.data))); }, []);
   const modes = S ? [S.delivery.app && "Entrega por aplicativo", S.delivery.pickup && "Retirada"].filter(Boolean) : [];
   const pay = S?.payments?.show ? paymentLists(S.payments) : { methods: [], conditions: [] };
-  const [d, setD] = useState(() => ({ customer: q.customer || "", phone: formatPhone(q.phone || ""), wanted_date: "", delivery: "", payment: "", condition: "", info: q.data?.details || "" }));
+  const O = q.data?.order || {}; // pedido pelo site: recebimento, pagamento e data já escolhidos
+  const [d, setD] = useState(() => ({ customer: q.customer || "", phone: formatPhone(q.phone || ""), wanted_date: O.wanted_date || "", delivery: O.delivery || "", payment: O.payment || "", condition: O.condition || "", info: q.data?.details || "" }));
   const [busy, setBusy] = useState(false);
   const total = round2(num(q.total));
   async function create() {
     if (d.customer.trim().length < 2) return setToast("Informe o nome do cliente.");
     const digits = d.phone.replace(/\D/g, "");
-    const items = m.items.map((it) => it.fee ? { id: null, name: it.product, qty: 1, price: round2(num(it.value)), label: "taxa", lines: [] } : ({ id: null, name: it.product, qty: 1, price: round2(num(it.value)), label: `${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`,
+    const items = q.data?.orderItems?.length ? q.data.orderItems : m.items.map((it) => it.fee ? { id: null, name: it.product, qty: 1, price: round2(num(it.value)), label: "taxa", lines: [] } : ({ id: null, name: it.product, qty: 1, price: round2(num(it.value)), label: `${it.qty} unidade${Number(it.qty) === 1 ? "" : "s"}`,
       lines: [it.size && `Tamanho: ${it.size}`, it.paper && `Papel: ${it.paper}`, ...(it.specs || [])].filter(Boolean), ...(it.meta ? { meta: it.meta } : {}) }));
     const row = { customer: d.customer.trim(), phone: digits ? (digits.length <= 11 ? "55" + digits : digits) : "", items, total,
       delivery: d.delivery, payment: d.payment, condition: d.condition, wanted_date: d.wanted_date || null, doubts: d.info.trim(), theme: "",
-      status: "novo", source: "manual", notes: `Criado a partir do orçamento nº ${q.number}.`, message: quoteMsg({ ...m, customer: d.customer, details: d.info }, storeName, db.cfg.quoteMsg) };
+      status: "novo", source: "manual", notes: `Criado a partir do orçamento nº ${q.number}${q.kind === "site" ? " (pedido pelo site montado no painel)" : ""}.`, message: quoteMsg({ ...m, customer: d.customer, details: d.info }, storeName, db.cfg.quoteMsg) };
     setBusy(true);
     const { data, error } = await supabase.from("orders").insert(row).select().single();
     if (error) { setBusy(false); return setToast("Não foi possível criar o pedido: " + error.message); }
@@ -366,6 +370,8 @@ function Papelaria({ db, setToast, storeName }) {
   const sendQuote = (q) => sendWa(q.phone, quoteMsg(q, storeName, cfg.quoteMsg));
   const current = { customer: f.customer, phone: f.phone, items: msgItems, details: f.details, total: Q.total };
   const [approving, setApproving] = useState(null); // orçamento salvo virando pedido
+  const [siteInit, setSiteInit] = useState(null);   // pedido pelo site reaberto
+  const site = f.mode === "site";
 
   async function save() {
     if (!ok) return;
@@ -382,6 +388,7 @@ function Papelaria({ db, setToast, storeName }) {
     await supabase.from("orc_quotes").delete().eq("id", q.id); loadQuotes();
   }
   function open(q) {
+    if (q.data?.siteForm) { set({ mode: "site" }); setSiteInit({ ...q.data.siteForm }); window.scrollTo({ top: 0, behavior: "smooth" }); return setToast(`Pedido nº ${q.number} aberto — altere e salve como novo`); }
     const o = q.data?.form;
     if (!o) return setToast("Esse orçamento é antigo e não pode ser reaberto.");
     setF(normForm(o)); setShow(0); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -393,8 +400,10 @@ function Papelaria({ db, setToast, storeName }) {
     <>
       <div className="q-modes" role="tablist">
         <button role="tab" aria-selected={folha} className={folha ? "on" : ""} onClick={() => { set({ mode: "folha", final: "" }); setShow(0); }}><strong>Por folha</strong><span>cartão, tag, adesivo</span></button>
-        <button role="tab" aria-selected={!folha} className={!folha ? "on" : ""} onClick={() => { set({ mode: "produto", final: "" }); setShow(0); }}><strong>Produto completo</strong><span>agenda, caixa, kit…</span></button>
+        <button role="tab" aria-selected={f.mode === "produto"} className={f.mode === "produto" ? "on" : ""} onClick={() => { set({ mode: "produto", final: "" }); setShow(0); }}><strong>Produto completo</strong><span>agenda, caixa, kit…</span></button>
+        <button role="tab" aria-selected={site} className={site ? "on" : ""} onClick={() => set({ mode: "site" })}><strong>Pedido pelo site</strong><span>com os produtos do site</span></button>
       </div>
+      {site ? <SiteOrder setToast={setToast} storeName={storeName} msgTpl={cfg.quoteMsg} quoteMsg={quoteMsg} init={siteInit} onSaved={loadQuotes} /> : (
       <div className="q-calc">
         <div className="q-col">
           <Card title={folha ? "Pedido" : "Produto"} desc={folha ? "Cartão, tag e adesivo: o preço sai da tabela de faixas (Custos e regras), igual ao site." : "Qualquer produto feito do zero, mesmo que não esteja no site."}>
@@ -499,6 +508,7 @@ function Papelaria({ db, setToast, storeName }) {
           </div>
         </Card></div>
       </div>
+      )}
 
       {approving && <ApproveQuote q={approving} db={db} storeName={storeName} onClose={() => setApproving(null)} setToast={setToast} onDone={() => { setApproving(null); loadQuotes(); }} />}
       <Card title="Orçamentos salvos" desc="Quando o cliente aprovar, toque em “Aprovado pelo cliente”: o orçamento vira um pedido na aba Pedidos.">
@@ -511,7 +521,7 @@ function Papelaria({ db, setToast, storeName }) {
                   <span className="ad-muted">{q.kind === "folha" ? "Por folha · " : ""}{q.data?.desc}{q.sheets ? ` · ${q.sheets} folha(s)` : ""} · {new Date(q.created_at).toLocaleDateString("pt-BR")}</span>
                 </div>
                 <div className="ad-pactions">
-                  {q.data?.form && <button className="ad-btn ghost sm" onClick={() => open(q)}>Abrir</button>}
+                  {(q.data?.form || q.data?.siteForm) && <button className="ad-btn ghost sm" onClick={() => open(q)}>Abrir</button>}
                   {q.data?.order_number ? <span className="ad-tag ok">✓ Virou o pedido {orderCode(q.data.order_number)}</span>
                     : <button className="ad-btn sm" onClick={() => { setApproving(q); setTimeout(() => document.querySelector(".q-approve")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}>Aprovado pelo cliente</button>}
                   <button className="ad-btn ghost sm" onClick={() => sendQuote(savedMsg(q, db))}>WhatsApp</button>
