@@ -159,7 +159,8 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   function addTopo() {
     const t = topoCfg;
     if (!t) return;
-    const miss = topoMissing(t, tv);
+    // no painel (pedido montado pela loja) só o que muda o preço é obrigatório
+    const miss = topoMissing(t, tv).filter(([k]) => !onPick || !["photo", "age", "name"].includes(k));
     if (miss.length) {
       setTopoTried(true);
       document.getElementById(`topo-${miss[0][0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -191,22 +192,22 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
     }
     for (let gi = 0; gi < options.length; gi++) {
       const g = options[gi]; const cur = opt[gi] || [];
-      if (g.required && !cur.length) return setErr(`Escolha uma opção em “${g.name}”.`);
-      for (const ci of cur) if (g.choices[ci].input && !String(txt[`${gi}-${ci}`] || "").trim()) return setErr(`Preencha o campo de “${g.choices[ci].label}”.`);
+      if (g.required && !cur.length && !onPick) return setErr(`Escolha uma opção em “${g.name}”.`);
+      for (const ci of cur) if (!onPick && g.choices[ci].input && !String(txt[`${gi}-${ci}`] || "").trim()) return setErr(`Preencha o campo de “${g.choices[ci].label}”.`);
     }
     for (let fi = 0; fi < fields.length; fi++) {
-      if (!fields[fi].required) continue;
+      if (!fields[fi].required || onPick) continue; // no painel, campos de texto são opcionais
       for (let u = 0; u < units(fi); u++) if (!String(cf[`${fi}-${u}`] || "").trim()) return setErr(`Preencha “${fields[fi].label}”${units(fi) > 1 ? ` da unidade ${u + 1}` : ""}.`);
     }
     if (miolos.length && !miolo && !noMiolo) {
       setNeed("miolo"); document.getElementById("row-miolo")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr("Escolha o miolo.");
     }
-    if (AS && (!artMode || (artMode === "tenho" && !artFile) || (artMode === "criar" && !artRef))) {
+    if (AS && !onPick && (!artMode || (artMode === "tenho" && !artFile) || (artMode === "criar" && !artRef))) {
       setNeed("arte"); document.getElementById("row-arte")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr(!artMode ? "Conte se você já tem a arte ou se precisa que a gente crie." : artMode === "tenho" ? "Adicione a sua arte para a confecção." : "Envie um modelo de referência para a criação da arte.");
     }
-    if (!AS && refOn && artFolder && !art && !artRef) {
+    if (!AS && !onPick && refOn && artFolder && !art && !artRef) {
       setNeed("arte"); document.getElementById("row-arte")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return setErr(`Escolha ${artWhat(p.specs)} no catálogo ou envie uma foto de referência.`);
     }
@@ -231,7 +232,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       else vals.forEach((v, u) => v && lines.push(`${f.label} — unidade ${u + 1}: ${v}`));
     });
     if (miolo) lines.push(`Miolo: ${[miolo.product, miolo.subtype, miolo.name].filter(Boolean).join(" — ")}`);
-    if (AS && artMode === "tenho") lines.push(`Arte pronta do cliente: ${artFile.includes("/referencias/") ? `${window.location.origin}/ref/${artFile.split("/referencias/")[1]}` : artFile}`);
+    if (AS && artMode === "tenho") lines.push(!artFile ? "Arte pronta do cliente (combinada pelo WhatsApp)" : `Arte pronta do cliente: ${artFile.includes("/referencias/") ? `${window.location.origin}/ref/${artFile.split("/referencias/")[1]}` : artFile}`);
     const artTerms = AS ? `inclui até ${AS.n} ${AS.n === 1 ? "alteração" : "alterações"}${AS.extra > 0 ? `; a partir da ${AS.n + 1}ª, +${brl(AS.extra)} por alteração` : ""}` : "";
     if (AS && artMode === "criar") {
       lines.push(`Arte: criação pela loja (1 arte, cobrada à parte)`);
