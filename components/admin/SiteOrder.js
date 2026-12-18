@@ -39,6 +39,12 @@ export default function SiteOrder({ setToast, storeName, msgTpl, quoteMsg, init,
     supabase.from("products").select("id,name,active").order("name").then(({ data }) => setPlist((data || []).filter((p) => p.active !== false)));
   }, []);
   useEffect(() => { if (init) { setItems(init.items || []); setD({ ...BLANK, ...(init.d || {}) }); setSavedId(null); } }, [init]);
+  // condição de pagamento já vem marcada como integral (pode trocar); o resto é opcional
+  useEffect(() => {
+    if (!S || init?.d?.condition || d.condition) return;
+    const full = (S.payments?.show ? paymentLists(S.payments).conditions : []).find((c) => /integral/i.test(c));
+    if (full) setD((x) => ({ ...x, condition: full }));
+  }, [S]);
 
   const modes = S ? [S.delivery.app && "Entrega por aplicativo", S.delivery.pickup && "Retirada"].filter(Boolean) : [];
   const pay = S?.payments?.show ? paymentLists(S.payments) : { methods: [], conditions: [] };
@@ -112,16 +118,19 @@ export default function SiteOrder({ setToast, storeName, msgTpl, quoteMsg, init,
             </ul>
           )}
         </Card>
-        <Card title="2. Dados do cliente" desc="O mesmo que o site pergunta no carrinho.">
+        <Card title="2. Cliente" desc="Só o WhatsApp é preciso para enviar. Data, recebimento e forma de pagamento você combina depois com o cliente.">
           <div className="ad-grid2">
-            <Field label="Cliente"><input value={d.customer} onChange={(e) => set({ customer: e.target.value })} placeholder="Nome e sobrenome" /></Field>
+            <Field label="Cliente (opcional)"><input value={d.customer} onChange={(e) => set({ customer: e.target.value })} placeholder="Nome do cliente" /></Field>
             <Field label="WhatsApp do cliente"><input inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} onBlur={(e) => set({ phone: formatPhone(e.target.value) })} placeholder="(41) 99999-9999" /></Field>
-            <Field label="Data desejada / do evento"><input type="date" value={d.wanted_date} onChange={(e) => set({ wanted_date: e.target.value })} /></Field>
           </div>
-          {modes.length > 0 && <Field label="Como vai receber?"><Pills list={modes} v={d.delivery} k="delivery" /></Field>}
-          {pay.methods.length > 0 && <Field label="Forma de pagamento"><Pills list={pay.methods} v={d.payment} k="payment" /></Field>}
           {pay.conditions.length > 0 && <Field label="Condição de pagamento"><Pills list={pay.conditions} v={d.condition} k="condition" /></Field>}
-          <Field label="Informação adicional (opcional)"><textarea rows={2} value={d.info} onChange={(e) => set({ info: e.target.value })} /></Field>
+          <Field label="Observações para o cliente (opcional)"><textarea rows={2} value={d.info} onChange={(e) => set({ info: e.target.value })} /></Field>
+          <details className="so-more" open={!!(d.wanted_date || d.delivery || d.payment)}>
+            <summary>Já sabe a data, o recebimento ou a forma de pagamento? <em>(opcional)</em></summary>
+            <Field label="Data desejada / do evento"><input type="date" value={d.wanted_date} onChange={(e) => set({ wanted_date: e.target.value })} /></Field>
+            {modes.length > 0 && <Field label="Como vai receber?"><Pills list={modes} v={d.delivery} k="delivery" /></Field>}
+            {pay.methods.length > 0 && <Field label="Forma de pagamento"><Pills list={pay.methods} v={d.payment} k="payment" /></Field>}
+          </details>
         </Card>
       </div>
 

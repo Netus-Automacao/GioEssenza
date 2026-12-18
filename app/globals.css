@@ -1418,3 +1418,7 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .so-preview summary{cursor:pointer;font-weight:600}
 .so-preview pre{white-space:pre-wrap;font:inherit;font-size:.85rem;margin:.5rem 0 0}
 @media (max-width:560px){.q-modes{grid-template-columns:1fr}}
+.so-more{margin-top:.8rem;border-top:1px solid var(--ad-line);padding-top:.7rem}
+.so-more summary{cursor:pointer;font-weight:600}
+.so-more summary em{font-weight:400;opacity:.7}
+.so-more[open] summary{margin-bottom:.6rem}
