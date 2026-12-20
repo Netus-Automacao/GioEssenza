@@ -26,9 +26,16 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const groups = isTopo || csOnly ? [] : p.variations || [];
   // grupo condicional: { when: { group: "Tipo de caderneta", match: "reforma" } } só aparece (e só é obrigatório)
   // quando a opção escolhida no outro grupo contém o texto de "match"
-  const shown = (gi, s = sel) => {
+  // grupos alternativos: 2+ grupos (sem condição) que definem o preço, ex.: "Disco Redondo" e "Placa Retangular".
+  // O cliente escolhe UM tipo e só as opções dele aparecem; para o outro tipo, faz outro item no carrinho.
+  const altIdx = groups.map((g, gi) => (!g.when?.group && g.price_mode !== "add" && (g.values || []).some((v) => Number(v.price) > 0) ? gi : -1)).filter((gi) => gi >= 0);
+  const isAlt = altIdx.length > 1;
+  const [altPick, setAltPick] = useState(null);
+  const shown = (gi, s = sel, a = altPick) => {
+    if (isAlt && altIdx.includes(gi) && gi !== a) return false;
     const w = groups[gi]?.when; if (!w?.group) return true;
     const oi = groups.findIndex((g) => String(g.name).trim().toLowerCase() === String(w.group).trim().toLowerCase());
+    if (oi >= 0 && !shown(oi, s, a)) return false;
     const val = oi >= 0 ? groups[oi].values?.[s[oi]] : null;
     return !!val && String(val.label || "").toLowerCase().includes(String(w.match || "").toLowerCase());
   };
@@ -144,6 +151,11 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   const photos = [...new Set(p.photos || [])]; // fotos de variação só valem se estiverem entre as fotos do produto
   const units = (fi) => (isKit && mode[fi] === "each" ? kitQty : 1);
 
+  function pickAlt(gi) {
+    const next = { ...sel };
+    groups.forEach((_, i) => { if (!shown(i, next, gi)) delete next[i]; }); // opções do outro tipo saem do preço
+    setAltPick(gi); setSel(next); setErr(""); setAdded(false);
+  }
   function pickValue(gi, vi) {
     const next = { ...sel, [gi]: vi };
     groups.forEach((_, i) => { if (!shown(i, next)) delete next[i]; }); // opção de grupo que sumiu não conta no preço
@@ -185,6 +197,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
   function add() {
     if (isTopo) return addTopo();
     if (kits.length && !kit) return setErr("Escolha a quantidade do kit.");
+    if (isAlt && altPick == null) { document.getElementById("row-alt")?.scrollIntoView({ behavior: "smooth", block: "center" }); return setErr(`Escolha entre ${altIdx.map((i) => `“${String(groups[i].name).trim()}”`).join(" ou ")}.`); }
     for (let gi = 0; gi < groups.length; gi++) if (shown(gi) && sel[gi] === undefined) return setErr(`Escolha uma opção em “${groups[gi].name}”.`);
     if (csSel) {
       if (!csQ) return setErr(cs.shape === "red" ? "Informe o diâmetro e a quantidade." : "Informe a largura, a altura e a quantidade.");
@@ -250,6 +263,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
       ...(csSel ? { meta: { sheets: csQ.sheets, per: csQ.per, each: csQ.each, paper: csCfg?.paper?.name || "" } } : {}) }); // folhas: só para o painel
     if (artFee && !onPick) addToCart({ key: `${key}#arte`, parent: key, id: p.id, name: `Criação da arte — ${p.name}`, photo: artRef || null, qty: 1, max: 1, price: artFee,
       lines: [`1 arte para o item acima — ${artTerms}`], sale_type: "unit", kit_qty: null, kit_unit: "", prazo: "", sale_note: "", art_fee: true });
+    if (isAlt && !onPick) { setAltPick(null); setSel({}); }
     setAdded(true); setErr("");
   }
 
@@ -331,6 +345,20 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
               {csQ?.fits && <p className="csize-price">Valor: <strong>{brl(csQ.price)}</strong> para {csQ.qty} unidades</p>}
               {csQ && !csQ.fits && <p className="err">Essa medida não cabe na folha. Fale com a gente pelo WhatsApp.</p>}
               {!csCfg && <p className="hint">Carregando…</p>}
+            </fieldset>
+          )}
+          {isAlt && (
+            <fieldset id="row-alt" className="pick">
+              <legend>Escolha o tipo</legend>
+              <div className="pills">{altIdx.map((gi) => {
+                const ps = groups[gi].values.map((v) => Number(v.price)).filter((n) => n > 0);
+                return (
+                  <button key={gi} className={altPick === gi ? "on" : ""} onClick={() => pickAlt(gi)} aria-pressed={altPick === gi}>
+                    <span className="v-label"><b className="v-head">{String(groups[gi].name).trim()}</b></span>{ps.length > 0 && <small>a partir de {brl(Math.min(...ps))}</small>}
+                  </button>
+                );
+              })}</div>
+              <small className="hint">Escolha um tipo por vez. Para pedir o outro tipo também, adicione ao carrinho e depois escolha o outro.</small>
             </fieldset>
           )}
           {groups.map((g, gi) => shown(gi) && (
