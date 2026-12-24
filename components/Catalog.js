@@ -193,9 +193,9 @@ export default function Catalog({ settings: s, categories = [], products = [], p
         <section key={c.id} className="cat-sec">
           <div className="cat-sec-head">
             <h3>{c.name}</h3>
-            {c.items.length > 3 && <button className="link-btn" onClick={() => choose(c.id)}>Ver tudo ({c.items.length})</button>}
+            {c.items.length > 6 && <button className="link-btn" onClick={() => choose(c.id)}>Ver tudo ({c.items.length})</button>}
           </div>
-          <Grid items={c.items.slice(0, 6)} preview={preview} compact />
+          <Grid items={c.items.slice(0, 6)} preview={preview} compact /> {/* "Ver tudo" só quando há mais de 6 (os que não aparecem aqui) */}
         </section>
       ))}
       {loose.length > 0 && (
