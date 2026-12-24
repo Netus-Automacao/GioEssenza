@@ -1422,3 +1422,7 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 .so-more summary{cursor:pointer;font-weight:600}
 .so-more summary em{font-weight:400;opacity:.7}
 .so-more[open] summary{margin-bottom:.6rem}
+
+/* Queridinhos dos clientes (produtos em destaque) */
+.sec-title.fav-title{margin-bottom:.2rem!important}
+.fav-sub{margin:0 0 1rem;opacity:.8;font-size:.95rem}

@@ -467,7 +467,7 @@ function Editor({ initial, cats, settings, onClose, onSaved }) {
         </div>
       </Card>
       <Card title="Exibição e estoque">
-        <Toggle label="Produto em destaque" hint="Aparece na seção Destaques no topo do catálogo." checked={p.featured} onChange={(v) => set({ featured: v })} />
+        <Toggle label="Produto em destaque" hint="Aparece na seção “Queridinhos dos clientes” no topo do catálogo." checked={p.featured} onChange={(v) => set({ featured: v })} />
         <Toggle label="Controlar estoque" hint="Com estoque zerado, o produto fica indisponível e não entra no carrinho. Como o pedido é fechado no WhatsApp, atualize a quantidade aqui após cada venda." checked={p.stock_enabled} onChange={(v) => set({ stock_enabled: v })} />
         {p.stock_enabled && <Field label="Quantidade disponível"><input type="number" min="0" step="1" value={p.stock} onChange={(e) => set({ stock: e.target.value })} /></Field>}
       </Card>
