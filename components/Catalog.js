@@ -267,8 +267,8 @@ export default function Catalog({ settings: s, categories = [], products = [], p
 
       {featured.length > 0 && !cat && !q && (
         <section className="block">
-          <h2 className="sec-title fav-title">Queridinhos dos clientes 💚</h2>
-          <p className="fav-sub">Os que mais saem por aqui — feitos com todo carinho</p>
+          <h2 className="sec-title fav-title">{s.featured?.title?.trim() || "Destaques"}</h2>
+          {s.featured?.subtitle?.trim() && <p className="fav-sub">{s.featured.subtitle.trim()}</p>}
           <Grid items={featured} preview={preview} />
         </section>
       )}

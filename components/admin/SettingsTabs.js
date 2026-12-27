@@ -89,6 +89,10 @@ export function TabIdentidade({ s, set, save, setToast, prods, cats }) {
             <textarea rows={4} maxLength={500} value={s.description} onChange={(e) => set({ description: e.target.value })} />
           </Field>
         </Card>
+        <Card title="Produtos em destaque" desc="Título da seção dos produtos marcados como “Produto em destaque”, no topo do catálogo. Pode usar emoji.">
+          <Field label="Título da seção"><input value={s.featured?.title ?? ""} maxLength={60} placeholder="Ex.: Queridinhos dos clientes" onChange={(e) => set({ featured: { ...s.featured, title: e.target.value } })} /></Field>
+          <Field label="Frase embaixo do título (opcional)" hint="Deixe vazio para não mostrar."><input value={s.featured?.subtitle ?? ""} maxLength={120} onChange={(e) => set({ featured: { ...s.featured, subtitle: e.target.value } })} /></Field>
+        </Card>
         <Card title="Redes sociais e links" desc="Aparecem como botões logo abaixo do WhatsApp, na página inicial.">
           {(s.links || []).map((l, i) => {
             const setL = (patch) => set({ links: s.links.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
