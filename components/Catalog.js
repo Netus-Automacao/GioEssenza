@@ -190,12 +190,14 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   else body = (
     <>
       {cats.map((c) => (
-        <section key={c.id} className="cat-sec">
+        <section key={c.id} className={`cat-sec more-${Math.min(c.items.length, 7)}`}>
           <div className="cat-sec-head">
             <h3>{c.name}</h3>
-            {c.items.length > 6 && <button className="link-btn" onClick={() => choose(c.id)}>Ver tudo ({c.items.length})</button>}
+            {c.items.length > 3 && <button className="see-all" onClick={() => choose(c.id)}>Ver tudo ({c.items.length}) ›</button>}
           </div>
-          <Grid items={c.items.slice(0, 6)} preview={preview} compact /> {/* "Ver tudo" só quando há mais de 6 (os que não aparecem aqui) */}
+          <Grid items={c.items.slice(0, 6)} preview={preview} compact />
+          {/* a seção mostra 3 (celular), 4 (tablet), 5 ou 6 (computador); os botões só aparecem se sobrou produto sem mostrar — ver CSS .more-N */}
+          {c.items.length > 3 && <button className="see-more" onClick={() => choose(c.id)}>Ver todos os {c.items.length} itens de {c.name} ›</button>}
         </section>
       ))}
       {loose.length > 0 && (

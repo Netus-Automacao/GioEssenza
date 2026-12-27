@@ -1426,3 +1426,13 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 /* Queridinhos dos clientes (produtos em destaque) */
 .sec-title.fav-title{margin-bottom:.2rem!important}
 .fav-sub{margin:0 0 1rem;opacity:.8;font-size:.95rem}
+
+/* "Ver tudo" / "Ver mais itens" das seções do catálogo */
+.see-all{flex:none;background:color-mix(in srgb,var(--primary) 10%,#fff);color:var(--primary);border:1.5px solid color-mix(in srgb,var(--primary) 40%,transparent);border-radius:999px;padding:.35rem .85rem;font:inherit;font-weight:600;font-size:.85rem;cursor:pointer;white-space:nowrap}
+.see-all:hover{background:color-mix(in srgb,var(--primary) 18%,#fff)}
+.see-more{display:block;width:100%;max-width:26rem;margin:1rem auto 0;padding:.75rem 1rem;border-radius:999px;border:1.5px solid var(--primary);background:#fff;color:var(--primary);font:inherit;font-weight:600;cursor:pointer}
+.see-more:hover{background:color-mix(in srgb,var(--primary) 8%,#fff)}
+/* botões só quando a tela não mostra todos: celular 3, tablet 4, computador 5 ou 6 por seção */
+@media(min-width:600px){.more-4 .see-all,.more-4 .see-more{display:none}}
+@media(min-width:900px){.more-5 .see-all,.more-5 .see-more{display:none}}
+@media(min-width:1200px){.more-6 .see-all,.more-6 .see-more{display:none}}
