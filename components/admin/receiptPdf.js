@@ -3,6 +3,7 @@
    As fontes da loja vão embutidas no arquivo (TTF em /public/fonts/recibo). Somente o logotipo
    e os ícones são imagens, gravados em alta resolução e sem compressão com perda.
    O layout reproduz o recibo da tela (mesmas medidas, em px de uma folha A4 de 794 × 1123). */
+import { corsUrl } from "@/lib/cors";
 import { brl } from "@/lib/data";
 import { fmtDate, orderCode, parseMoney, formatPhone } from "@/lib/sales";
 
@@ -44,7 +45,7 @@ function loadImg(src) {
   return new Promise((ok, fail) => {
     const im = new Image(); im.crossOrigin = "anonymous";
     im.onload = () => ok(im); im.onerror = () => fail(new Error("Não foi possível carregar a imagem do logotipo."));
-    im.src = src;
+    im.src = corsUrl(src);
   });
 }
 /* Selo do logotipo pronto e SEM transparência: quadrado com o fundo da faixa, o anel, o círculo

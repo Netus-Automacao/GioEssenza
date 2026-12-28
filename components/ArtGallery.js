@@ -1,4 +1,5 @@
 "use client";
+import { corsUrl } from "@/lib/cors";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -29,7 +30,7 @@ const slug = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCa
 async function saveImage(url, n, setMsg, mark, name = "") {
   try {
     setMsg(n);
-    const img = await new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = bad; i.src = corsUrl(url); });
     const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
     if (mark) watermark(x, c.width, c.height, mark);

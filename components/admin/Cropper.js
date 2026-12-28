@@ -1,4 +1,5 @@
 "use client";
+import { corsUrl } from "@/lib/cors";
 import { useEffect, useRef, useState } from "react";
 
 const RATIO = 4 / 3; // altura ÷ largura → formato retangular 3:4, igual à câmera do celular
@@ -20,7 +21,7 @@ export default function Cropper({ src, onCancel, onDone, step, ratio = RATIO, ro
     i.crossOrigin = "anonymous";
     i.onload = () => setImg(i);
     i.onerror = () => setErr("Não foi possível abrir esta imagem.");
-    i.src = src;
+    i.src = corsUrl(src);
   }, [src]);
   useEffect(() => {
     const m = () => setW(box.current?.clientWidth || 320);

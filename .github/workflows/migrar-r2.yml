@@ -1,0 +1,34 @@
+name: Migrar imagens para o R2
+on:
+  # envio para esta branch: só conta os arquivos, para testar as chaves (não copia nada)
+  push:
+    branches: [migracao-r2]
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "contar = só lista; copiar = copia o que falta"
+        type: choice
+        options: [contar, copiar]
+        default: contar
+permissions:
+  contents: read
+concurrency: migrar-r2
+jobs:
+  migrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node scripts/migrar-r2.mjs "$MODO"
+        env:
+          MODO: ${{ inputs.modo || 'contar' }}
+          SUPABASE_URL: https://wybtptkmhfzcjtsfistc.supabase.co
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
