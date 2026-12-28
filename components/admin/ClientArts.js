@@ -1,4 +1,5 @@
 "use client";
+import { corsUrl } from "@/lib/cors";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Card } from "./ui";
@@ -41,7 +42,7 @@ export function drawMark(x, w, h, cfg) {
   x.restore();
 }
 
-const loadImg = (src) => new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+const loadImg = (src) => new Promise((ok, bad) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = bad; i.src = corsUrl(src); });
 
 async function markedBlob(url, type, cfg) {
   const img = await loadImg(url);
