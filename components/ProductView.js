@@ -1,4 +1,5 @@
 "use client";
+import Foto from "@/components/Foto";
 import Link from "next/link";
 import ArtPicker from "./ArtPicker";
 import MioloPicker from "./MioloPicker";
@@ -290,7 +291,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           <div className="gallery-main" onTouchStart={(e) => setTouch(e.touches[0].clientX)}
             onTouchEnd={(e) => { if (touch !== null) { const dx = e.changedTouches[0].clientX - touch; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); setTouch(null); } }}>
             {media[idx]?.t === "vid" ? <GalleryVideo key={media[idx].u} src={media[idx].u} sound={(p.specs?.videos_sound || []).includes(media[idx].u)} />
-              : media[idx] ? <img src={media[idx].u} alt={`${p.name} — foto ${idx + 1}`} /> : <span className="ph big">{p.name?.charAt(0)}</span>}
+              : media[idx] ? <Foto w={1200} src={media[idx].u} alt={`${p.name} — foto ${idx + 1}`} /> : <span className="ph big">{p.name?.charAt(0)}</span>}
             {n > 1 && (
               <>
                 {/* toque em qualquer lado (foto ou vídeo) também passa; no vídeo, o meio pausa/continua */}
@@ -304,7 +305,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           </div>
           {n > 1 && (
             <div className="thumbs">{media.map((m, i) => (
-              <button key={m.u} className={`${i === idx ? "on" : ""}${m.t === "vid" ? " vthumb" : ""}`} onClick={() => setIdx(i)} aria-label={m.t === "vid" ? "Ver vídeo" : `Ver foto ${i + 1}`}>{m.t === "vid" ? "▶" : <img src={m.u} alt="" />}</button>
+              <button key={m.u} className={`${i === idx ? "on" : ""}${m.t === "vid" ? " vthumb" : ""}`} onClick={() => setIdx(i)} aria-label={m.t === "vid" ? "Ver vídeo" : `Ver foto ${i + 1}`}>{m.t === "vid" ? "▶" : <Foto src={m.u} alt="" />}</button>
             ))}</div>
           )}
           {n > 1 && <p className="hint center">Toque nas miniaturas ou deslize para ver fotos e vídeos.</p>}
@@ -518,7 +519,7 @@ export default function ProductView({ settings: s, product: p, categoryName, pre
           {!AS && (artFolder || refOn) && (
             art ? (
               <div className="choice-row done">
-                <img src={art.thumb} alt="" />
+                <Foto src={art.thumb} alt="" />
                 <div><strong>{art.label}</strong><small>{artTitle(artWhat(p.specs))} · {art.gallery}</small></div>
                 <span className="choice-acts">
                   <button type="button" className="link-btn" onClick={() => setArtOpen(true)}>Trocar</button>

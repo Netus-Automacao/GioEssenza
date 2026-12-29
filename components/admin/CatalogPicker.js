@@ -1,6 +1,7 @@
 "use client";
 /* Escolher um produto do catálogo para o recibo: busca, opções do produto (as mesmas do site),
    quantidade e personalização. O valor unitário é calculado como no site (unitPrice). */
+import Foto from "@/components/Foto";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { brl, unitPrice, kitOptions, kitUnit } from "@/lib/data";
@@ -42,7 +43,7 @@ export default function CatalogPicker({ onAdd, onClose }) {
                   {shown.map((x) => (
                     <li key={x.id}>
                       <button onClick={() => setP(x)}>
-                        <span className="cp-thumb">{x.photos?.[0] ? <img src={x.photos[0]} alt="" /> : null}</span>
+                        <span className="cp-thumb">{x.photos?.[0] ? <Foto src={x.photos[0]} alt="" /> : null}</span>
                         <strong>{x.name}{x.active === false && <em className="ad-muted"> (inativo)</em>}</strong>
                         <span className="ad-muted">{cats[x.category_id] || "Sem categoria"}</span>
                         <b>{(x.variations || []).length ? "a partir de " : ""}{brl(unitPrice(x))}</b>

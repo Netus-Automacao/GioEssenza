@@ -4,7 +4,7 @@ import { r2Ready, removeObjects, signPut } from "@/lib/r2";
 
 export const dynamic = "force-dynamic";
 const TYPES = /^(image\/(jpeg|png|webp)|video\/(mp4|quicktime|webm)|font\/(woff2?|ttf|otf))$/;
-const PATH = /^(?:[\w-]+\/){0,3}[\w-]+\.[a-z0-9]{2,5}$/;
+const PATH = /^(?:[\w-]+\/){0,6}[\w-]+\.[a-z0-9]{2,5}$/;
 const MAX = 50 * 1024 * 1024;
 const json = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
@@ -28,7 +28,7 @@ export async function POST(req) {
     return json(await signPut(b.path, b.type, b.size));
   }
   if (b?.action === "remove") {
-    if (!Array.isArray(b.paths) || !b.paths.length || b.paths.length > 200 || !b.paths.every((p) => typeof p === "string" && PATH.test(p))) return json({ error: "Lista inválida." }, 400);
+    if (!Array.isArray(b.paths) || !b.paths.length || b.paths.length > 300 || !b.paths.every((p) => typeof p === "string" && PATH.test(p))) return json({ error: "Lista inválida." }, 400);
     const failed = await removeObjects(b.paths);
     return json({ failed }, failed.length ? 502 : 200);
   }

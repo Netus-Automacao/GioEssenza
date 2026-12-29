@@ -1,3 +1,4 @@
+import Foto from "@/components/Foto";
 import Link from "next/link";
 import { getSettings, getArtGalleries, getMiolos } from "@/lib/server";
 import { cssVars } from "@/lib/data";
@@ -40,7 +41,7 @@ export default async function Page() {
             {cards.map((c) => (
               <Link key={c.href} href={c.href} className="art-gal hub-gal">
                 <div className={`art-gal-covers n${Math.min(c.covers.length, 4)}`}>
-                  {c.covers.length ? c.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" draggable={false} />) : <span className="ph">{c.title.charAt(0)}</span>}
+                  {c.covers.length ? c.covers.map((u, i) => <Foto key={i} src={u} alt="" loading="lazy" draggable={false} />) : <span className="ph">{c.title.charAt(0)}</span>}
                 </div>
                 <strong>{c.title}</strong>
                 <span>{c.sub}</span>

@@ -1,4 +1,5 @@
 "use client";
+import Foto from "@/components/Foto";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { brl, cssVars, waLink, saleLabel, paymentLists } from "@/lib/data";
@@ -98,7 +99,7 @@ export default function CartView({ settings: s }) {
             <ul className="cart-list">
               {items.map((x) => (
                 <li key={x.key}>
-                  <div className="cart-img">{x.photo ? <img src={x.photo} alt="" /> : <span className="ph">{x.name.charAt(0)}</span>}</div>
+                  <div className="cart-img">{x.photo ? <Foto src={x.photo} alt="" /> : <span className="ph">{x.name.charAt(0)}</span>}</div>
                   <div className="cart-info">
                     <Link href={`/produto/${x.id}`}><strong>{x.name}</strong></Link>
                     {x.sale_type === "kit" && x.kit_qty && <small>Kit com {x.kit_qty} {x.kit_unit || "unidades"}</small>}

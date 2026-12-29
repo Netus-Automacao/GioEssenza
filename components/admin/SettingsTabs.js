@@ -472,7 +472,7 @@ function CropPhoto({ value, original, ratio, round, onSave, label = "Enviar foto
   const [err, setErr] = useState("");
   async function done(cropped) {
     const url = await uploadImage(cropped);
-    const orig = job.file ? await uploadImage(job.file) : original || value;
+    const orig = job.file ? await uploadImage(job.file, false) : original || value;
     onSave(url, orig);
     if (job.file) URL.revokeObjectURL(job.src);
     setJob(null);
@@ -502,7 +502,7 @@ function AboutPhoto({ a, onSave }) {
   const [err, setErr] = useState("");
   async function done(cropped) {
     const url = await uploadImage(cropped);
-    const original = job.file ? await uploadImage(job.file) : a.photo_original || a.photo;
+    const original = job.file ? await uploadImage(job.file, false) : a.photo_original || a.photo;
     onSave({ photo: url, photo_original: original });
     if (job.file) URL.revokeObjectURL(job.src);
     setJob(null);

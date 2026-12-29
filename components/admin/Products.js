@@ -1,4 +1,5 @@
 "use client";
+import Foto from "@/components/Foto";
 import { useEffect, useRef, useState } from "react";
 import { ART_FOLDERS } from "@/lib/artFolders";
 import { uploadVideo, supabase, uploadImage } from "@/lib/supabase";
@@ -37,7 +38,7 @@ function Photos({ photos, originals, onChange }) {
   async function done(cropped) {
     const j = job;
     const url = await uploadImage(cropped);
-    const orig = j.file ? await uploadImage(j.file) : (originals[photos[j.idx]] || photos[j.idx]);
+    const orig = j.file ? await uploadImage(j.file, false) : (originals[photos[j.idx]] || photos[j.idx]);
     const nextOrig = { ...originals, [url]: orig };
     let next;
     if (j.mode === "add") next = [...photos, url];
@@ -55,7 +56,7 @@ function Photos({ photos, originals, onChange }) {
       <div className="ad-photos">
         {photos.map((u, i) => (
           <figure key={u + i}>
-            <img src={u} alt="" />
+            <Foto src={u} alt="" />
             {i === 0 && <span className="ad-main-tag">Principal</span>}
             <figcaption>
               <button type="button" onClick={() => setQueue((q) => [...q, { src: originals[u] || u, mode: "adjust", idx: i }])}>Enquadrar</button>
@@ -607,7 +608,7 @@ export default function Products({ cats, prods, setProds, setToast, settings, st
                   <ul className="ad-plist">
                     {items.map((p) => (
                       <li key={p.id} className={p.active ? "" : "inactive"}>
-                        <div className="ad-thumb">{p.photos?.[0] ? <img src={p.photos[0]} alt="" /> : <span>{p.name[0]}</span>}</div>
+                        <div className="ad-thumb">{p.photos?.[0] ? <Foto src={p.photos[0]} alt="" /> : <span>{p.name[0]}</span>}</div>
                         <div className="ad-pinfo">
                           <strong>{p.name}{p.featured && <span className="ad-pill star">Destaque</span>}{hasPromo(p) && <span className="ad-pill star">Promoção</span>}{!p.active && <span className="ad-pill">Inativo</span>}</strong>
                           <span className="ad-muted">{saleBadge(p) && `${saleBadge(p)} — `}{p.stock_enabled && `estoque: ${p.stock} — `}{(p.photos || []).length} foto(s)</span>
