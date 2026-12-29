@@ -1,4 +1,5 @@
 "use client";
+import Foto from "@/components/Foto";
 import { useEffect, useRef, useState } from "react";
 import { supabase, uploadArtFile, removeStored } from "@/lib/supabase";
 import { DEFAULT_MOCKUPS, DEFAULT_ADJUST, loadImage, renderMockup, toBlob, thumbOf, makeMugPrint, drawSpinFrame } from "@/lib/mockup";
@@ -371,7 +372,7 @@ function GalleryEditor({ g, gals, types, bg, setToast, onBack, onSaved }) {
             <div className="ad-arts">
               {items.map((it, i) => (
                 <div key={it.id} className="ad-art">
-                  <img src={it.thumb || it.mockup || it.original} alt="" loading="lazy" />
+                  <Foto src={it.thumb || it.mockup || it.original} alt="" loading="lazy" />
                   <span className="ad-muted">{it.name || `Modelo ${String(i + 1).padStart(2, "0")}`} {it.published ? <span className="ad-pill star">No catálogo</span> : <span className="ad-pill">Rascunho</span>}</span>
                   {it.published
                     ? <button className="ad-btn ghost sm" onClick={() => setPub(it, false)}>Retirar do catálogo</button>
@@ -405,7 +406,7 @@ function GalleryEditor({ g, gals, types, bg, setToast, onBack, onSaved }) {
             <h2>{form.title}</h2>
             {form.description && <p className="ad-muted">{form.description}</p>}
             {form.note && <p className="ad-note">{form.note}</p>}
-            <div className="art-grid">{items.filter((x) => x.published).map((it, i) => <figure key={it.id}><img src={it.thumb || it.mockup} alt="" loading="lazy" /><figcaption>Modelo {String(i + 1).padStart(2, "0")}</figcaption></figure>)}</div>
+            <div className="art-grid">{items.filter((x) => x.published).map((it, i) => <figure key={it.id}><Foto src={it.thumb || it.mockup} alt="" loading="lazy" /><figcaption>Modelo {String(i + 1).padStart(2, "0")}</figcaption></figure>)}</div>
             <div className="ad-row end"><button className="ad-btn" onClick={() => setPreview(false)}>Fechar</button></div>
           </div>
         </div>
@@ -537,7 +538,7 @@ function MoveDialog({ it, current, gals, types, onPick, onClose }) {
       <div className="crop-panel" style={{ maxWidth: 520, maxHeight: "calc(100vh - 2rem)", overflow: "auto" }}>
         <h2>Mover arte para outra galeria</h2>
         <div className="ad-move-head">
-          <img src={it.thumb || it.mockup || it.original} alt="" />
+          <Foto src={it.thumb || it.mockup || it.original} alt="" />
           <p className="ad-muted">{it.name || "Arte"} — hoje em “{current.title}”. Se a galeria de destino for de outro tipo de produto, o mockup é gerado de novo.</p>
         </div>
         <input className="ad-input" placeholder="Buscar galeria" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />

@@ -2,6 +2,7 @@
 /* Pedido pelo site (aba Orçamentos): a loja monta o pedido para o cliente com os produtos do site,
    na mesma página de produto que o cliente vê, e envia o resumo pelo WhatsApp para ele aprovar e pagar.
    Fica salvo em "Orçamentos salvos"; quando o cliente aprovar, vira pedido na aba Pedidos. */
+import Foto from "@/components/Foto";
 import { useEffect, useState } from "react";
 import ProductView from "@/components/ProductView";
 import { supabase } from "@/lib/supabase";
@@ -139,7 +140,7 @@ export default function SiteOrder({ setToast, storeName, msgTpl, quoteMsg, init,
           <div className="so-items">
             {items.map((it, k) => (
               <div key={k} className="ad-order-item so-item">
-                {it.photo && <img src={it.photo} alt="" />}
+                {it.photo && <Foto src={it.photo} alt="" />}
                 <div>
                   <strong>Item {k + 1}: {it.name}</strong>
                   <span>Quantidade: {it.label}</span>

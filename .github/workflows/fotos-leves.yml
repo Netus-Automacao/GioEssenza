@@ -1,0 +1,24 @@
+name: Criar versões leves das fotos
+on:
+  push:
+    branches: [fotos-leves]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: fotos-leves
+jobs:
+  criar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-audit --no-fund aws4fetch@1 sharp@0.33
+      - run: node scripts/fotos-leves.mjs
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

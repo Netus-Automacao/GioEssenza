@@ -1,4 +1,5 @@
 "use client";
+import Foto from "@/components/Foto";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -38,7 +39,7 @@ export default function ArtSearchList({ gals, unit = "modelo(s)", placeholder = 
               <div className="art-grid">
                 {artHits.map((a) => (
                   <Link key={a.id} href={`/artes/${a.gallery_id}?q=${encodeURIComponent(q.trim())}`} className="art-hit">
-                    <img src={a.thumb || a.mockup} alt={a.name} loading="lazy" decoding="async" />
+                    <Foto src={a.thumb || a.mockup} alt={a.name} loading="lazy" decoding="async" />
                     <span><strong>{a.name}</strong><small>{byId[a.gallery_id]?.title}</small></span>
                   </Link>
                 ))}

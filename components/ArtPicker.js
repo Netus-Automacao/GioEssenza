@@ -3,6 +3,7 @@
    aparecem como na página "Artes disponíveis" (cartões com 4 miniaturas, agrupados por título);
    toque na galeria → todas as artes dela → toque na arte → amplia → "Escolher esta arte".
    Busca no topo. */
+import Foto from "@/components/Foto";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { folderOf } from "@/lib/artFolders";
@@ -51,7 +52,7 @@ export default function ArtPicker({ folder, types, onPick, onClose }) {
 
   const Thumb = ({ x }) => (
     <button className="apk-art" onClick={() => setZoom(x)}>
-      <img src={x.it.thumb || x.it.mockup} alt="" loading="lazy" decoding="async" />
+      <Foto src={x.it.thumb || x.it.mockup} alt="" loading="lazy" decoding="async" />
       <span><strong>{label(x.it, x.i)}</strong>{t && !gal && <small>{x.g.title}</small>}</span>
     </button>
   );
@@ -87,7 +88,7 @@ export default function ArtPicker({ folder, types, onPick, onClose }) {
       </div>
       {zoom && (
         <div className="apk-zoom" onClick={() => setZoom(null)}>
-          <img src={zoom.it.mockup || zoom.it.thumb} alt="" onClick={(e) => e.stopPropagation()} />
+          <Foto w={1200} src={zoom.it.mockup || zoom.it.thumb} alt="" onClick={(e) => e.stopPropagation()} />
           <p>{label(zoom.it, zoom.i)} · {zoom.g.title}</p>
           <div className="apk-zoom-btns" onClick={(e) => e.stopPropagation()}>
             <button className="apk-ghost" onClick={() => setZoom(null)}>Voltar</button>

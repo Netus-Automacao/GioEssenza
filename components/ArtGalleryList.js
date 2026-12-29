@@ -1,3 +1,4 @@
+import Foto from "@/components/Foto";
 import Link from "next/link";
 
 // lista de galerias agrupadas por "grupo" (título por grupo); galerias sem grupo ficam por último, sem título.
@@ -23,7 +24,7 @@ export default function ArtGalleryList({ gals, unit = "modelo(s)", plain = false
           const inner = (
             <>
               <div className={`art-gal-covers n${Math.min(g.covers.length, 4)}`}>
-                {g.covers.length ? g.covers.map((u, i) => <img key={i} src={u} alt="" loading="lazy" />) : <span className="ph">{g.title.charAt(0)}</span>}
+                {g.covers.length ? g.covers.map((u, i) => <Foto key={i} src={u} alt="" loading="lazy" />) : <span className="ph">{g.title.charAt(0)}</span>}
               </div>
               <strong>{g.title}</strong>
               <span>{g.count} {unit}</span>
