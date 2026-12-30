@@ -73,8 +73,9 @@ function Card({ p, preview, compact }) {
   return preview ? <div className={cls}>{inner}</div> : <Link href={`/produto/${p.id}`} className={cls} onClick={rememberSpot}>{inner}</Link>;
 }
 
-const Grid = ({ items, preview, compact }) => (
-  <div className={compact ? "grid grid3" : "grid"}>{items.map((p) => <Card key={p.id} p={p} preview={preview} compact={compact} />)}</div>
+// all: mesmo tamanho dos cards das vitrines (compact), mas mostrando todos em várias fileiras
+const Grid = ({ items, preview, compact, all }) => (
+  <div className={compact ? `grid grid3${all ? " grid-all" : ""}` : "grid"}>{items.map((p) => <Card key={p.id} p={p} preview={preview} compact={compact} />)}</div>
 );
 
 /* guarda a pasta e a posição da lista ao abrir um produto (o “Voltar” do produto e o do celular voltam para cá) */
@@ -270,7 +271,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
         <section className="block">
           <h2 className="sec-title fav-title">{s.featured?.title?.trim() || "Destaques"}</h2>
           {s.featured?.subtitle?.trim() && <p className="fav-sub">{s.featured.subtitle.trim()}</p>}
-          <Grid items={featured} preview={preview} />
+          <Grid items={featured} preview={preview} compact all />
         </section>
       )}
 

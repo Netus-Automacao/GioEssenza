@@ -1436,3 +1436,5 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 @media(min-width:600px){.more-4 .see-all,.more-4 .see-more{display:none}}
 @media(min-width:900px){.more-5 .see-all,.more-5 .see-more{display:none}}
 @media(min-width:1200px){.more-6 .see-all,.more-6 .see-more{display:none}}
+/* destaques: cards do mesmo tamanho das vitrines, todos visíveis */
+.grid-all>*{display:flex!important}
