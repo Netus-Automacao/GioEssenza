@@ -1438,3 +1438,17 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 @media(min-width:1200px){.more-6 .see-all,.more-6 .see-more{display:none}}
 /* destaques: cards do mesmo tamanho das vitrines, todos visíveis */
 .grid-all>*{display:flex!important}
+
+/* botões de categoria em grade com ícones: 2 por linha no celular, mais no tablet e no computador */
+.chips.cat-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.chips.cat-tiles button{display:flex;align-items:center;gap:.55rem;text-align:left;border-radius:12px;padding:.65rem .75rem;font-size:.9rem;line-height:1.2;
+  background:#fff;border:1px solid color-mix(in srgb,var(--primary) 22%,transparent);color:var(--title,var(--primary));min-height:2.9rem}
+.chips.cat-tiles button svg{flex:none;color:var(--primary)}
+.chips.cat-tiles button span{min-width:0;overflow-wrap:normal;word-break:normal;hyphens:none}
+@media(max-width:599px){.chips.cat-tiles button{font-size:.84rem;padding:.6rem .65rem;gap:.45rem}}
+.chips.cat-tiles button:hover{border-color:var(--primary)}
+.chips.cat-tiles button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}
+.chips.cat-tiles button.on svg{color:inherit}
+@media(min-width:600px){.chips.cat-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){.chips.cat-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1200px){.chips.cat-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}

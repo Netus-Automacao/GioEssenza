@@ -1,5 +1,6 @@
 "use client";
 import Foto from "@/components/Foto";
+import CatIcon from "./CatIcon";
 import { logSearch } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -123,7 +124,8 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   // tudo em ordem alfabética (pastas e produtos), ignorando acentos e maiúsculas; números em ordem natural
   const abc = (a, b) => String(a || "").localeCompare(String(b || ""), "pt-BR", { sensitivity: "base", numeric: true });
   const visible = products.filter((p) => p.active !== false).sort((a, b) => abc(a.name, b.name));
-  const cats = categories.filter((c) => c.active !== false).sort((a, b) => abc(a.name, b.name))
+  // categorias na ordem da aba Categorias (posição); empate por nome
+  const cats = categories.filter((c) => c.active !== false).sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0) || abc(a.name, b.name))
     .map((c) => ({ ...c, items: visible.filter((p) => p.category_id === c.id) }))
     .filter((c) => c.items.length);
   const loose = visible.filter((p) => !cats.some((c) => c.id === p.category_id));
@@ -176,11 +178,11 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   const miolosOn = !!s.miolos?.enabled;
   const etqOn = !!s.etiquetas?.enabled;
   const chips = (cats.length > 1 || artsOn || miolosOn || etqOn) && (
-    <nav className="chips" aria-label="Categorias">
-      <button className={!cat ? "on" : ""} onClick={() => choose(null)}>Início</button>
-      {cats.map((c) => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => choose(c.id)}>{c.name}</button>)}
-      <button className={cat === "all" ? "on" : ""} onClick={() => choose("all")}>Todos</button>
-      {(artsOn || miolosOn || etqOn) && <button onClick={() => { if (!preview) window.location.href = "/artes-disponiveis"; }}>Artes disponíveis</button>}
+    <nav className="chips cat-tiles" aria-label="Categorias">
+      <button className={!cat ? "on" : ""} onClick={() => choose(null)}><CatIcon kind="home" /><span>Início</span></button>
+      {cats.map((c) => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => choose(c.id)}><CatIcon name={c.name} /><span>{c.name}</span></button>)}
+      <button className={cat === "all" ? "on" : ""} onClick={() => choose("all")}><CatIcon kind="all" /><span>Todos</span></button>
+      {(artsOn || miolosOn || etqOn) && <button onClick={() => { if (!preview) window.location.href = "/artes-disponiveis"; }}><CatIcon kind="arts" /><span>Artes disponíveis</span></button>}
     </nav>
   );
 
