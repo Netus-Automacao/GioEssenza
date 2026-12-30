@@ -1,6 +1,7 @@
 "use client";
 import Foto from "@/components/Foto";
 import CatIcon from "./CatIcon";
+import { IconHeart } from "@tabler/icons-react";
 import { logSearch } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -75,6 +76,14 @@ function Card({ p, preview, compact }) {
 }
 
 // all: mesmo tamanho dos cards das vitrines (compact), mas mostrando todos em várias fileiras
+// coração (emoji) no título dos destaques vira só o contorno, na cor do título
+const HEARTS = /\s*(?:❤️|❤|💚|🖤|🤍|💙|💜|🧡|💛|🤎|🩷|🩵|🩶)\uFE0F?/gu;
+function favTitle(t) {
+  const txt = String(t || "").trim() || "Destaques";
+  if (!txt.match(HEARTS)) return txt;
+  return <>{txt.replace(HEARTS, "").trim()} <IconHeart className="fav-heart" size="0.9em" stroke={2} aria-hidden="true" /></>;
+}
+
 const Grid = ({ items, preview, compact, all }) => (
   <div className={compact ? `grid grid3${all ? " grid-all" : ""}` : "grid"}>{items.map((p) => <Card key={p.id} p={p} preview={preview} compact={compact} />)}</div>
 );
@@ -270,7 +279,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
 
       {featured.length > 0 && !cat && !q && (
         <section className="block">
-          <h2 className="sec-title fav-title">{s.featured?.title?.trim() || "Destaques"}</h2>
+          <h2 className="sec-title fav-title">{favTitle(s.featured?.title)}</h2>
           {s.featured?.subtitle?.trim() && <p className="fav-sub">{s.featured.subtitle.trim()}</p>}
           <Grid items={featured} preview={preview} compact all />
         </section>
