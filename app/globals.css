@@ -1453,3 +1453,17 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 @media(min-width:900px){.chips.cat-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:1200px){.chips.cat-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .fav-heart{vertical-align:-0.12em;color:currentColor}
+
+/* menu lateral do painel: botões com ícones, em grupos */
+.ad-side nav{gap:0}
+.ad-nav-group{display:flex;flex-direction:column;gap:.35rem}
+.ad-nav-title{margin:.9rem .3rem .2rem;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ad-muted);font-weight:600}
+.ad-nav-group:first-child .ad-nav-title{margin-top:0}
+.ad-side nav button{display:flex;align-items:center;gap:.6rem;background:#fff;border:1px solid var(--ad-line);border-radius:12px;padding:.55rem .7rem;line-height:1.2;font-weight:500}
+.ad-side nav button svg{flex:none;color:var(--ad-brand)}
+.ad-side nav button span:not(.ad-badge){min-width:0}
+.ad-side nav button .ad-badge{margin-left:auto}
+.ad-side nav button:hover{border-color:var(--ad-brand)}
+.ad-side nav button.on{background:var(--ad-brand);border-color:var(--ad-brand);color:#fff;font-weight:600}
+.ad-side nav button.on svg{color:#fff}
+@media(max-width:520px){.ad-side nav button{gap:.4rem;padding:.5rem .45rem;font-size:.8rem}.ad-side nav button svg{width:16px;height:16px}.ad-nav-title{font-size:.62rem}}

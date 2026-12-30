@@ -16,11 +16,23 @@ import Receipts from "./Receipts";
 import Sales from "./Sales";
 import Quotes from "./Quotes";
 import NewVersion from "./NewVersion";
+import { IconLayoutDashboard, IconPackage, IconShoppingBag, IconReceipt, IconChartBar, IconCalculator, IconBuildingStore, IconPhoto, IconPalette,
+  IconClock, IconTruck, IconCreditCard, IconHeartHandshake, IconStar, IconShieldCheck, IconCategory, IconBrush, IconBook, IconDroplet } from "@tabler/icons-react";
 
 const TABS = [
   ["dashboard", "Visão geral"], ["produtos", "Produtos"], ["pedidos", "Pedidos"], ["recibos", "Recibos"], ["vendas", "Gestão de vendas"], ["orcamentos", "Orçamentos"],
   ["loja", "Identidade da loja"], ["banner", "Banner de destaque"], ["cores", "Cores e fontes"],
   ["horarios", "Horário de funcionamento"], ["entrega", "Entrega e retirada"], ["pagamento", "Pagamento"], ["sobre", "Sobre nós"], ["avaliacoes", "Avaliações"], ["politicas", "Políticas"], ["categorias", "Categorias"], ["artes", "Artes disponíveis"], ["miolos", "Miolos disponíveis"], ["marca", "Artes com marca d'água"],
+];
+// menu lateral: grupos e ícones (a ordem das abas segue a dos grupos)
+const ICONS = { dashboard: IconLayoutDashboard, produtos: IconPackage, pedidos: IconShoppingBag, recibos: IconReceipt, vendas: IconChartBar, orcamentos: IconCalculator,
+  loja: IconBuildingStore, banner: IconPhoto, cores: IconPalette, horarios: IconClock, entrega: IconTruck, pagamento: IconCreditCard, sobre: IconHeartHandshake,
+  avaliacoes: IconStar, politicas: IconShieldCheck, categorias: IconCategory, artes: IconBrush, miolos: IconBook, marca: IconDroplet };
+const GROUPS = [
+  ["Gestão", ["dashboard", "produtos", "pedidos", "recibos", "vendas", "orcamentos"]],
+  ["Aparência do site", ["loja", "banner", "cores"]],
+  ["Informações da loja", ["horarios", "entrega", "pagamento", "sobre", "avaliacoes", "politicas"]],
+  ["Catálogo e artes", ["categorias", "artes", "miolos", "marca"]],
 ];
 const go = (t) => window.history.pushState(null, "", `/admin/${t}`);
 
@@ -161,7 +173,13 @@ function Dashboard({ initialTab }) {
       <NewVersion />
       <aside className="ad-side">
         <div className="ad-brand">{draft.logo && <img src={draft.logo} alt="" />}<div><strong>{draft.name}</strong><span>Painel</span></div></div>
-        <nav>{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}{k === "pedidos" && newOrders > 0 && <span className="ad-badge">{newOrders}</span>}</button>)}</nav>
+        <nav>{GROUPS.map(([g, keys]) => (
+          <div key={g} className="ad-nav-group">
+            <p className="ad-nav-title">{g}</p>
+            {keys.map((k) => { const l = TABS.find(([x]) => x === k)?.[1]; const I = ICONS[k]; if (!l) return null;
+              return <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{I && <I size={18} stroke={1.8} aria-hidden="true" />}<span>{l}</span>{k === "pedidos" && newOrders > 0 && <span className="ad-badge">{newOrders}</span>}</button>; })}
+          </div>
+        ))}</nav>
         <div className="ad-side-foot">
           <a href="/" target="_blank" rel="noreferrer">Ver catálogo</a>
           <button onClick={() => supabase.auth.signOut()}>Sair</button>
