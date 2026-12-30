@@ -124,8 +124,7 @@ export default function Catalog({ settings: s, categories = [], products = [], p
   // tudo em ordem alfabética (pastas e produtos), ignorando acentos e maiúsculas; números em ordem natural
   const abc = (a, b) => String(a || "").localeCompare(String(b || ""), "pt-BR", { sensitivity: "base", numeric: true });
   const visible = products.filter((p) => p.active !== false).sort((a, b) => abc(a.name, b.name));
-  // categorias na ordem da aba Categorias (posição); empate por nome
-  const cats = categories.filter((c) => c.active !== false).sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0) || abc(a.name, b.name))
+  const cats = categories.filter((c) => c.active !== false).sort((a, b) => abc(a.name, b.name)) // ordem alfabética; "Artes disponíveis" fica sempre por último
     .map((c) => ({ ...c, items: visible.filter((p) => p.category_id === c.id) }))
     .filter((c) => c.items.length);
   const loose = visible.filter((p) => !cats.some((c) => c.id === p.category_id));
