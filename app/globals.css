@@ -1452,4 +1452,4 @@ label.choice-row.busy{opacity:.6;cursor:progress}
 @media(min-width:600px){.chips.cat-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:900px){.chips.cat-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:1200px){.chips.cat-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.fav-heart{vertical-align:-0.08em;color:currentColor}
+.fav-heart{vertical-align:-0.12em;color:currentColor}

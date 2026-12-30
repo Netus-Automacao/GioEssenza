@@ -1,7 +1,7 @@
 "use client";
 import Foto from "@/components/Foto";
 import CatIcon from "./CatIcon";
-import { IconHeart } from "@tabler/icons-react";
+import { IconMoodHappyFilled } from "@tabler/icons-react";
 import { logSearch } from "@/lib/track";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -76,12 +76,12 @@ function Card({ p, preview, compact }) {
 }
 
 // all: mesmo tamanho dos cards das vitrines (compact), mas mostrando todos em várias fileiras
-// coração (emoji) no título dos destaques vira só o contorno, na cor do título
+// coração (emoji) no título dos destaques vira uma carinha feliz preenchida, na cor do título
 const HEARTS = /\s*(?:❤️|❤|💚|🖤|🤍|💙|💜|🧡|💛|🤎|🩷|🩵|🩶)\uFE0F?/gu;
 function favTitle(t) {
   const txt = String(t || "").trim() || "Destaques";
   if (!txt.match(HEARTS)) return txt;
-  return <>{txt.replace(HEARTS, "").trim()} <IconHeart className="fav-heart" size="0.9em" stroke={2} aria-hidden="true" /></>;
+  return <>{txt.replace(HEARTS, "").trim()} <IconMoodHappyFilled className="fav-heart" size="1em" aria-hidden="true" /></>;
 }
 
 const Grid = ({ items, preview, compact, all }) => (
