@@ -1,0 +1,322 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { IconUpload, IconPhotoPlus, IconDownload, IconScissors, IconAdjustments, IconArrowsMove, IconTrash, IconWorldUpload, IconArrowBackUp } from "@tabler/icons-react";
+import Foto from "@/components/Foto";
+import { corsUrl } from "@/lib/cors";
+import { supabase, uploadImage } from "@/lib/supabase";
+import { medir, aplicar, blur, prever, limparMascara, refinar, caixa, REDE } from "@/lib/estudio";
+import { Card, Field } from "./ui";
+
+/* As fotos ficam só no aparelho, enquanto esta tela está aberta. Nada é enviado até tocar em "Colocar no site". */
+const PREV = 900, MAX_LADO = 4000, MAX_LARG = 2600;
+const FORMATOS = [["3:4", "3:4 — site e feed do Instagram", 4 / 3], ["4:5", "4:5 — feed do Instagram", 5 / 4], ["1:1", "Quadrada", 1], ["9:16", "9:16 — stories", 16 / 9], ["orig", "Tamanho original", 0]];
+const FUNDOS = [{ id: "cena", nome: "Madeira, toalha e planta", url: "/estudio/cena.jpg" }, { id: "pano", nome: "Só a toalha", url: "/estudio/pano.jpg" }];
+const AJ0 = { luz: 0, calor: 0, contraste: 0, nitidez: 0.25 };
+const POS0 = { x: 0, y: 0, z: 1 };
+const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function tela(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; return [c, x]; }
+const solta = (c) => { if (c) c.width = c.height = 0; }; // devolve a memória no iPhone
+function abrir(src) {
+  return new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error("Não foi possível abrir esta foto.")); i.src = src; });
+}
+/* reduz em etapas de metade: mantém os detalhes finos */
+function reduzir(img, maxW, maxL) {
+  let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const k = Math.min(1, maxW / w, maxL / Math.max(w, h)), tw = Math.round(w * k), th = Math.round(h * k);
+  let cur = img;
+  while (w / 2 > tw) { w = Math.round(w / 2); h = Math.round(h / 2); const [c, x] = tela(w, h); x.drawImage(cur, 0, 0, w, h); if (cur !== img) solta(cur); cur = c; }
+  const [c, x] = tela(tw, th); x.drawImage(cur, 0, 0, tw, th); if (cur !== img) solta(cur);
+  return c;
+}
+function medida(c) { const [m, x] = tela(256, (256 * c.height) / c.width); x.drawImage(c, 0, 0, m.width, m.height); return medir(x.getImageData(0, 0, m.width, m.height)); }
+const pausa = () => new Promise((r) => setTimeout(r, 20));
+
+async function recortar(prev, aoBaixar) {
+  const [p, px] = tela(REDE, REDE); px.drawImage(prev, 0, 0, REDE, REDE);
+  const cru = limparMascara(await prever(px.getImageData(0, 0, REDE, REDE), aoBaixar), REDE, REDE);
+  const id = px.createImageData(REDE, REDE); for (let i = 0; i < cru.length; i++) { id.data[i * 4 + 3] = cru[i] * 255; }
+  px.putImageData(id, 0, 0);
+  const [m, mx] = tela(prev.width, prev.height); mx.drawImage(p, 0, 0, m.width, m.height);
+  const md = mx.getImageData(0, 0, m.width, m.height), a = new Float32Array(m.width * m.height); for (let i = 0; i < a.length; i++) a[i] = md.data[i * 4 + 3] / 255;
+  const fim = refinar(a, prev.getContext("2d").getImageData(0, 0, prev.width, prev.height));
+  for (let i = 0; i < a.length; i++) { md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = 0; md.data[i * 4 + 3] = fim[i] * 255; }
+  mx.putImageData(md, 0, 0);
+  return m;
+}
+const alfa = (c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, a = new Float32Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] / 255; return a; };
+
+/* fonte: canvas da foto (prévia ou inteira). Devolve o canvas pronto com largura W. */
+async function montar({ fonte, med, mask, pos, aj, modo, razao, fundo, W }) {
+  const r = razao || fonte.height / fonte.width, H = Math.round(W * r);
+  const [out, ox] = tela(W, H);
+  if (modo === "luz") {
+    const k = Math.max(W / fonte.width, H / fonte.height) * pos.z, w = fonte.width * k, h = fonte.height * k;
+    const x = lim((W - w) / 2 + pos.x * W, W - w, 0), y = lim((H - h) / 2 + pos.y * H, H - h, 0);
+    ox.drawImage(fonte, x, y, w, h);
+    await pausa(); ox.putImageData(aplicar(ox.getImageData(0, 0, W, H), med, aj), 0, 0);
+    return out;
+  }
+  // fundo
+  const fk = Math.max(W / fundo.c.width, H / fundo.c.height), fw = fundo.c.width * fk, fh = fundo.c.height * fk;
+  ox.drawImage(fundo.c, (W - fw) / 2, (H - fh) / 2, fw, fh);
+  await pausa();
+  const chao = aplicar(ox.getImageData(0, 0, W, H), fundo.med, aj);
+  // produto: mesmo desenho da foto, só mudando de lugar e tamanho
+  const cx = mask.caixa, pw = cx.w * fonte.width, ph = cx.h * fonte.height;
+  const k = Math.min((W * (cx.esq || cx.dir ? 0.9 : 0.8)) / pw, (H * (cx.topo || cx.base ? 0.88 : 0.78)) / ph) * pos.z;
+  let bx = (W - pw * k) / 2 + pos.x * W, by = (H - ph * k) * 0.55 + pos.y * H;
+  if (cx.esq) bx = -1; else if (cx.dir) bx = W - pw * k + 1; // produto cortado na foto continua encostado na borda
+  if (cx.topo) by = -1; else if (cx.base) by = H - ph * k + 1;
+  const X = bx - cx.x * fonte.width * k, Y = by - cx.y * fonte.height * k, FW = fonte.width * k, FH = fonte.height * k;
+  const [p, px] = tela(W, H); px.drawImage(fonte, X, Y, FW, FH);
+  await pausa(); px.putImageData(aplicar(px.getImageData(0, 0, W, H), med, aj, UM(W * H)), 0, 0);
+  px.globalCompositeOperation = "destination-in"; px.drawImage(mask.c, X, Y, FW, FH);
+  // sombra: uma de contato, curta, e outra aberta, para a direita e para baixo (a luz vem da esquerda)
+  const sw = 360, sh = Math.round((360 * H) / W), pad = 60, [s, sx] = tela(sw + pad * 2, sh + pad * 2);
+  sx.drawImage(mask.c, pad + (X * sw) / W, pad + (Y * sw) / W, (FW * sw) / W, (FH * sw) / W);
+  const a = alfa(s), sW = s.width, s1 = blur(a, sW, s.height, 2, 2), s2 = blur(a, sW, s.height, 9, 2);
+  const id = sx.createImageData(sw, sh);
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    const i = (y + pad) * sW + x + pad, v = 1 - (1 - 0.5 * s1[i - 2 * sW - 2]) * (1 - 0.34 * s2[i - 7 * sW - 5]);
+    const j = (y * sw + x) * 4; id.data[j] = 46; id.data[j + 1] = 30; id.data[j + 2] = 14; id.data[j + 3] = v * 255;
+  }
+  s.width = sw; s.height = sh; sx.putImageData(id, 0, 0);
+  ox.putImageData(chao, 0, 0); ox.globalCompositeOperation = "multiply"; ox.imageSmoothingQuality = "high"; ox.drawImage(s, 0, 0, W, H);
+  ox.globalCompositeOperation = "source-over"; ox.drawImage(p, 0, 0); solta(p); solta(s);
+  return out;
+}
+const UM = (n) => new Float32Array(n).fill(1);
+const paraBlob = (c, q = 0.95) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Não foi possível gerar a foto."))), "image/jpeg", q));
+
+/* ---------- acertar o recorte com o dedo ---------- */
+function Recorte({ item, onClose, onSave }) {
+  const cv = useRef(), m = useRef(), hist = useRef([]), ult = useRef(null);
+  const [modo, setModo] = useState("mais"), [tam, setTam] = useState(28), [pts, setPts] = useState([]);
+  const W = item.prev.width, H = item.prev.height;
+  const pinta = (cantos = []) => {
+    const x = cv.current.getContext("2d"), [v, vx] = tela(W, H);
+    vx.fillStyle = "rgba(196,46,92,.62)"; vx.fillRect(0, 0, W, H); vx.globalCompositeOperation = "destination-out"; vx.drawImage(m.current, 0, 0);
+    x.drawImage(item.prev, 0, 0); x.drawImage(v, 0, 0);
+    x.strokeStyle = x.fillStyle = "#fff"; x.lineWidth = 4;
+    if (cantos.length) { x.beginPath(); cantos.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.stroke(); cantos.forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 10, 0, 7); x.fill(); }); }
+  };
+  useEffect(() => { const [c, x] = tela(W, H); if (item.mask) x.drawImage(item.mask.c, 0, 0); m.current = c; pinta(); }, []);
+  const guarda = () => { const [c, x] = tela(W, H); x.drawImage(m.current, 0, 0); hist.current.push(c); if (hist.current.length > 8) solta(hist.current.shift()); };
+  const ponto = (e) => { const r = cv.current.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
+  const traco = (a, b) => { const x = m.current.getContext("2d"); x.globalCompositeOperation = modo === "menos" ? "destination-out" : "source-over"; x.strokeStyle = "#000"; x.lineCap = x.lineJoin = "round"; x.lineWidth = tam * 2; x.beginPath(); x.moveTo(...a); x.lineTo(b[0] + 0.01, b[1]); x.stroke(); x.globalCompositeOperation = "source-over"; };
+  const desce = (e) => {
+    const p = ponto(e); e.currentTarget.setPointerCapture(e.pointerId);
+    if (modo === "cantos") {
+      const n = [...pts, p];
+      if (n.length < 4) { setPts(n); return pinta(n); }
+      guarda(); const x = m.current.getContext("2d"), cx = n.reduce((s, q) => s + q[0], 0) / 4, cy = n.reduce((s, q) => s + q[1], 0) / 4;
+      n.sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+      x.fillStyle = "#000"; x.beginPath(); n.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q))); x.closePath(); x.fill(); setPts([]); return pinta();
+    }
+    guarda(); ult.current = p; traco(p, p); pinta();
+  };
+  const anda = (e) => { if (!ult.current) return; const p = ponto(e); traco(ult.current, p); ult.current = p; pinta(); };
+  const volta = () => { const c = hist.current.pop(); if (!c) return; m.current = c; setPts([]); pinta(); };
+  const limpa = () => { guarda(); m.current.getContext("2d").clearRect(0, 0, W, H); setPts([]); pinta(); };
+  return (
+    <div className="ad-modal crop" role="dialog" aria-label="Acertar recorte">
+      <div className="crop-panel es-rec">
+        <h2>Acertar o recorte</h2>
+        <p className="ad-muted">O que está rosa sai da foto. {modo === "cantos" ? `Toque nos 4 cantos da capa (${pts.length} de 4).` : modo === "mais" ? "Passe o dedo no que faltou do produto." : "Passe o dedo no que sobrou do fundo antigo."}</p>
+        <div className="ad-seg">{[["mais", "Incluir"], ["menos", "Apagar"], ["cantos", "4 cantos"]].map(([k, l]) => <button key={k} type="button" className={modo === k ? "on" : ""} onClick={() => { setModo(k); setPts([]); pinta(); }}>{l}</button>)}</div>
+        <canvas ref={cv} width={W} height={H} onPointerDown={desce} onPointerMove={anda} onPointerUp={() => { ult.current = null; }} onPointerCancel={() => { ult.current = null; }} />
+        {modo !== "cantos" && <label className="ad-field"><span>Tamanho do pincel</span><input type="range" min="6" max="90" value={tam} onChange={(e) => setTam(Number(e.target.value))} /></label>}
+        <div className="ad-row"><button type="button" className="ad-btn ghost sm" onClick={volta}>Desfazer</button><button type="button" className="ad-btn ghost sm" onClick={limpa}>Limpar tudo</button></div>
+        <div className="ad-row end"><button type="button" className="ad-btn ghost" onClick={onClose}>Cancelar</button><button type="button" className="ad-btn" onClick={() => onSave(m.current)}>Usar este recorte</button></div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- escolher fotos que já estão no site ---------- */
+function DoSite({ prods, onClose, onPick }) {
+  const [sel, setSel] = useState([]);
+  const alterna = (p, u) => setSel((s) => (s.some((x) => x.url === u && x.pid === p.id) ? s.filter((x) => !(x.url === u && x.pid === p.id)) : [...s, { pid: p.id, nome: p.name, url: u }]));
+  return (
+    <div className="ad-modal" role="dialog" aria-label="Fotos do site">
+      <div className="ad-modal-bar"><strong>Fotos do site</strong><div className="ad-row"><button type="button" className="ad-btn ghost sm" onClick={onClose}>Cancelar</button><button type="button" className="ad-btn sm" disabled={!sel.length} onClick={() => onPick(sel)}>Usar {sel.length || ""}</button></div></div>
+      <div className="ad-modal-body es-site">
+        {prods.filter((p) => p.photos?.length).map((p) => (
+          <section key={p.id}><h3>{p.name}</h3><div>{p.photos.map((u) => { const on = sel.some((x) => x.url === u && x.pid === p.id); return <button key={u} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => alterna(p, u)}><Foto src={u} alt="" loading="lazy" /></button>; })}</div></section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Deslizante({ label, v, min = -1, max = 1, onChange }) {
+  return <label className="ad-field"><span>{label}</span><input type="range" min={min} max={max} step="0.05" value={v} onChange={(e) => onChange(Number(e.target.value))} /></label>;
+}
+
+/* ---------- uma foto ---------- */
+function FotoEstudio({ it, opts, fundo, patch, remover, salvar, noSite, voltar, fila }) {
+  const cv = useRef(), arr = useRef(null);
+  const [erro, setErro] = useState(""), [pronto, setPronto] = useState(false), [antes, setAntes] = useState(false), [abre, setAbre] = useState(""), [rec, setRec] = useState(false), [pct, setPct] = useState(null), [ocup, setOcup] = useState("");
+  const razao = opts.razao || (it.prev ? it.prev.height / it.prev.width : 4 / 3);
+  const aj = it.aj || opts.aj;
+  const precisa = opts.modo === "fundo" && !it.mask;
+  useEffect(() => { // recorte automático, uma foto por vez
+    if (!precisa || !it.prev) return; let vivo = true; setErro("");
+    fila(async () => { if (!vivo) return; try { const c = await recortar(it.prev, (p) => vivo && setPct(p)); if (!vivo) return; const cx = caixa(alfa(c), c.width, c.height); patch({ mask: { c, caixa: cx || { x: 0, y: 0, w: 1, h: 1 }, vazio: !cx } }); if (!cx) setErro("Não encontrei o produto. Toque em Recorte e marque os 4 cantos."); } catch (e) { if (vivo) setErro(e.message); } if (vivo) setPct(null); });
+    return () => { vivo = false; };
+  }, [precisa, it.prev]);
+  useEffect(() => {
+    if (!it.prev || precisa || (opts.modo === "fundo" && !fundo)) return; let vivo = true;
+    const t = setTimeout(() => fila(async () => {
+      if (!vivo) return;
+      try { const c = await montar({ fonte: it.prev, med: it.med, mask: it.mask, pos: it.pos, aj, modo: opts.modo, razao: opts.razao, fundo, W: 720 });
+        if (vivo && cv.current) { cv.current.width = c.width; cv.current.height = c.height; cv.current.getContext("2d").drawImage(c, 0, 0); setPronto(true); } solta(c); } catch (e) { if (vivo) setErro(e.message); }
+    }), 60);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [it.prev, it.mask, it.pos, aj, opts.modo, opts.razao, fundo, precisa]);
+  const desce = (e) => { if (abre !== "pos") return; e.currentTarget.setPointerCapture(e.pointerId); arr.current = [e.clientX, e.clientY, it.pos]; };
+  const anda = (e) => { const a = arr.current; if (!a) return; const r = e.currentTarget.getBoundingClientRect(); patch({ pos: { ...it.pos, x: lim(a[2].x + (e.clientX - a[0]) / r.width, -1, 1), y: lim(a[2].y + (e.clientY - a[1]) / r.height, -1, 1) } }); };
+  const faz = (nome, fn) => async () => { setOcup(nome); setErro(""); try { await fn(); } catch (e) { setErro(e.message || "Algo não deu certo. Tente de novo."); } setOcup(""); };
+  const ok = pronto && !precisa;
+  return (
+    <article className="es-foto">
+      <div className={`es-tela${abre === "pos" ? " mover" : ""}`} style={{ aspectRatio: `1 / ${razao}` }} onPointerDown={desce} onPointerMove={anda} onPointerUp={() => { arr.current = null; }} onPointerCancel={() => { arr.current = null; }}>
+        <canvas ref={cv} style={{ opacity: ok ? 1 : 0 }} aria-label={`Foto pronta: ${it.nome}`} />
+        {antes && it.prevUrl && <img src={it.prevUrl} alt="Foto original" />}
+        {!ok && !erro && <span className="es-msg">{pct != null ? `Baixando o recortador, só na primeira vez… ${pct}%` : "Preparando…"}</span>}
+        {it.prevUrl && <button type="button" className="es-antes" onPointerDown={(e) => { e.stopPropagation(); setAntes(true); }} onPointerUp={() => setAntes(false)} onPointerLeave={() => setAntes(false)} onContextMenu={(e) => e.preventDefault()}>{antes ? "Original" : "Segure para ver antes"}</button>}
+      </div>
+      <strong className="es-nome">{it.nome}</strong>
+      {erro && <p className="ad-err">{erro}</p>}
+      <div className="es-ferr">
+        {opts.modo === "fundo" && <button type="button" onClick={() => setRec(true)} disabled={!it.prev}><IconScissors size={18} />Recorte</button>}
+        <button type="button" className={abre === "pos" ? "on" : ""} onClick={() => setAbre(abre === "pos" ? "" : "pos")}><IconArrowsMove size={18} />Posição</button>
+        <button type="button" className={abre === "luz" ? "on" : ""} onClick={() => setAbre(abre === "luz" ? "" : "luz")}><IconAdjustments size={18} />Ajuste</button>
+        <button type="button" onClick={remover}><IconTrash size={18} />Tirar</button>
+      </div>
+      {abre === "pos" && <div className="es-aj"><p className="ad-muted">Arraste a foto com o dedo para mudar de lugar.</p><Deslizante label="Tamanho" v={it.pos.z} min={opts.modo === "fundo" ? 0.4 : 1} max={opts.modo === "fundo" ? 1.6 : 3} onChange={(z) => patch({ pos: { ...it.pos, z } })} /><button type="button" className="ad-link" onClick={() => patch({ pos: POS0 })}>Voltar ao padrão</button></div>}
+      {abre === "luz" && <div className="es-aj"><p className="ad-muted">Vale só para esta foto.</p>{[["luz", "Luz"], ["calor", "Tom quente"], ["contraste", "Contraste"], ["nitidez", "Nitidez"]].map(([k, l]) => <Deslizante key={k} label={l} min={k === "nitidez" ? 0 : -1} v={aj[k]} onChange={(v) => patch({ aj: { ...aj, [k]: v } })} />)}<button type="button" className="ad-link" onClick={() => patch({ aj: null })}>Voltar ao padrão</button></div>}
+      <div className="ad-row">
+        <button type="button" className="ad-btn" disabled={!ok || !!ocup} onClick={faz("salvar", () => salvar(it))}><IconDownload size={18} />{ocup === "salvar" ? "Gerando…" : it.arquivo ? "Guardar no aparelho" : "Salvar foto"}</button>
+        {it.site && !it.troca && <button type="button" className="ad-btn ghost" disabled={!ok || !!ocup} onClick={faz("site", () => noSite(it))}><IconWorldUpload size={18} />{ocup === "site" ? "Enviando…" : "Colocar no site"}</button>}
+        {it.troca && <button type="button" className="ad-btn ghost" disabled={!!ocup} onClick={faz("volta", () => voltar(it))}><IconArrowBackUp size={18} />{ocup === "volta" ? "Voltando…" : "Voltar a foto antiga"}</button>}
+      </div>
+      {rec && <Recorte item={it} onClose={() => setRec(false)} onSave={(c) => { const cx = caixa(alfa(c), c.width, c.height); if (!cx) return setErro("O recorte ficou vazio."); setErro(""); patch({ mask: { c, caixa: cx } }); setRec(false); }} />}
+    </article>
+  );
+}
+
+const PADRAO = { modo: "luz", formato: "3:4", fundo: "cena", aj: AJ0, fundos: [] };
+export default function Estudio({ settings, saveSettings, prods, setProds, setToast }) {
+  const inp = useRef(), inpF = useRef(), cadeia = useRef(Promise.resolve()), nid = useRef(0);
+  const [cfg, setCfg] = useState({ ...PADRAO, ...(settings.estudio || {}), aj: { ...AJ0, ...(settings.estudio?.aj || {}) } });
+  const [itens, setItens] = useState([]), [site, setSite] = useState(false), [fundo, setFundo] = useState(null), [busy, setBusy] = useState(""), [erro, setErro] = useState("");
+  const fila = (fn) => (cadeia.current = cadeia.current.then(fn, fn));
+  const fundos = [...FUNDOS, ...(cfg.fundos || [])], sel = fundos.find((f) => f.id === cfg.fundo) || FUNDOS[0];
+  const razao = FORMATOS.find(([k]) => k === cfg.formato)?.[2] ?? 4 / 3;
+  const opts = { modo: cfg.modo, razao, aj: cfg.aj };
+  const muda = (p) => setCfg((c) => ({ ...c, ...p }));
+  const patch = (id, p) => setItens((l) => l.map((x) => (x.id === id ? { ...x, ...p, arquivo: null } : x)));
+  const mudou = JSON.stringify({ ...PADRAO, ...(settings.estudio || {}), aj: { ...AJ0, ...(settings.estudio?.aj || {}) } }) !== JSON.stringify(cfg);
+
+  useEffect(() => { setItens((l) => l.map((x) => ({ ...x, arquivo: null }))); }, [cfg]);
+  useEffect(() => { let vivo = true; setFundo(null); if (cfg.modo !== "fundo") return;
+    abrir(corsUrl(sel.url)).then((i) => { if (!vivo) return; const c = reduzir(i, 2200, 3400); setFundo({ c, med: medida(c) }); }).catch(() => vivo && setErro("Não foi possível abrir este fundo.")); return () => { vivo = false; }; }, [sel.url, cfg.modo]);
+
+  function juntar(lista) { // [{ nome, blob } | { nome, url, site }]
+    const novos = lista.map((x) => ({ id: ++nid.current, pos: POS0, aj: null, ...x }));
+    setItens((l) => [...l, ...novos]);
+    novos.forEach((n) => fila(async () => {
+      try {
+        const src = n.blob ? URL.createObjectURL(n.blob) : corsUrl(n.url), img = await abrir(src), prev = reduzir(img, PREV, 2200);
+        if (n.blob) URL.revokeObjectURL(src);
+        const prevUrl = prev.toDataURL("image/jpeg", 0.85);
+        setItens((l) => l.map((x) => (x.id === n.id ? { ...x, prev, prevUrl, med: medida(prev) } : x)));
+      } catch { setErro(`Não foi possível abrir “${n.nome}”. Use JPG, PNG ou WebP.`); setItens((l) => l.filter((x) => x.id !== n.id)); }
+    }));
+  }
+  async function gerar(it, maxW = 2160, q = 0.95) {
+    const src = it.blob ? URL.createObjectURL(it.blob) : corsUrl(it.url), img = await abrir(src), fonte = reduzir(img, MAX_LARG, MAX_LADO);
+    if (it.blob) URL.revokeObjectURL(src);
+    const natural = cfg.modo === "luz" ? Math.min(fonte.width, fonte.height / (razao || fonte.height / fonte.width)) / it.pos.z : fonte.width;
+    const c = await montar({ fonte, med: it.med, mask: it.mask, pos: it.pos, aj: it.aj || cfg.aj, modo: cfg.modo, razao, fundo, W: Math.round(Math.min(maxW, Math.max(1080, natural))) });
+    solta(fonte); const b = await paraBlob(c, q); solta(c); return b;
+  }
+  const nomeArq = (it) => `${(it.nome || "foto").normalize("NFD").replace(/[^\w ]/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "foto"}-${it.id}.jpg`;
+  const celular = () => /iphone|ipad|android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /mac/i.test(navigator.platform));
+  function baixar(files) { files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }, i * 400)); setToast(files.length > 1 ? "Fotos salvas" : "Foto salva"); }
+  async function entregar(files) {
+    if (celular() && navigator.canShare?.({ files })) { try { await navigator.share({ files }); return true; } catch (e) { if (e?.name === "AbortError") return true; return false; } }
+    baixar(files); return true;
+  }
+  async function salvar(it) {
+    if (it.arquivo) { if (!(await entregar([it.arquivo]))) baixar([it.arquivo]); return; }
+    const f = new File([await fila(() => gerar(it))], nomeArq(it), { type: "image/jpeg" });
+    // se o celular recusar abrir a janela por ter demorado, a foto fica pronta e basta tocar de novo
+    if (!(await entregar([f]))) { setItens((l) => l.map((x) => (x.id === it.id ? { ...x, arquivo: f } : x))); setToast("Foto pronta. Toque em Guardar no aparelho."); }
+  }
+  const [lote, setLote] = useState(null);
+  useEffect(() => setLote(null), [itens, cfg]);
+  const prontos = itens.filter((x) => x.prev && (cfg.modo === "luz" || (x.mask && !x.mask.vazio && fundo)));
+  async function salvarTodas() {
+    if (lote) { if (!(await entregar(lote))) baixar(lote); return; }
+    const fs = []; setErro("");
+    try { for (const [i, it] of prontos.entries()) { setBusy(`Gerando ${i + 1} de ${prontos.length}…`); fs.push(new File([await fila(() => gerar(it))], nomeArq(it), { type: "image/jpeg" })); } if (!(await entregar(fs))) { setLote(fs); setToast("Fotos prontas. Toque em Guardar todas."); } } catch (e) { setErro(e.message); }
+    setBusy("");
+  }
+  /* troca o endereço da foto no produto, sem mexer em mais nada */
+  async function trocar(pid, de, para, original) {
+    const { data: p, error } = await supabase.from("products").select("*").eq("id", pid).maybeSingle();
+    if (error || !p) throw new Error("Não foi possível abrir o produto agora.");
+    if (!(p.photos || []).includes(de)) throw new Error("Esta foto não está mais no produto. Atualize a página e tente de novo.");
+    const orig = { ...(p.specs?._originais || {}) }, antiga = orig[de]; delete orig[de]; if (original) orig[para] = original;
+    const row = { photos: p.photos.map((u) => (u === de ? para : u)), variations: (p.variations || []).map((g) => ({ ...g, values: (g.values || []).map((v) => (v.photo === de ? { ...v, photo: para } : v)) })), specs: { ...(p.specs || {}), _originais: orig } };
+    const { data: ok, error: e2 } = await supabase.from("products").update(row).eq("id", pid).select().maybeSingle();
+    if (e2 || !ok) throw new Error("Não foi possível trocar a foto no site.");
+    setProds((l) => l.map((x) => (x.id === pid ? ok : x)));
+    return antiga;
+  }
+  async function noSite(it) {
+    if (!window.confirm(`Trocar esta foto em “${it.nome}” no site? A foto antiga fica guardada e dá para voltar.`)) return;
+    const url = await uploadImage(new File([await fila(() => gerar(it, 1600, 0.92))], "foto.jpg", { type: "image/jpeg" }));
+    const antiga = await trocar(it.site, it.url, url, it.url);
+    setItens((l) => l.map((x) => (x.id === it.id ? { ...x, troca: { nova: url, antiga } } : x))); setToast("Foto trocada no site");
+  }
+  async function voltar(it) { await trocar(it.site, it.troca.nova, it.url, it.troca.antiga); setItens((l) => l.map((x) => (x.id === it.id ? { ...x, troca: null } : x))); setToast("A foto antiga voltou"); }
+
+  async function novoFundo(e) {
+    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setBusy("Enviando fundo…"); setErro("");
+    try { const u = URL.createObjectURL(f), c = reduzir(await abrir(u), 1800, 2600); URL.revokeObjectURL(u); const url = await uploadImage(new File([await paraBlob(c, 0.9)], "fundo.jpg", { type: "image/jpeg" })); solta(c);
+      const id = `f${Date.now()}`, next = { ...cfg, modo: "fundo", fundo: id, fundos: [...(cfg.fundos || []), { id, nome: `Meu fundo ${(cfg.fundos || []).length + 1}`, url }] }; setCfg(next); await saveSettings({ ...settings, estudio: next }); } catch (x) { setErro(x.message); }
+    setBusy("");
+  }
+  async function tiraFundo(id) { if (!window.confirm("Remover este fundo?")) return; const next = { ...cfg, fundo: cfg.fundo === id ? "cena" : cfg.fundo, fundos: cfg.fundos.filter((f) => f.id !== id) }; setCfg(next); await saveSettings({ ...settings, estudio: next }); }
+
+  return (
+    <>
+      <h1 className="ad-h1">Estúdio de fotos</h1>
+      <Card title="Fotos" desc="As fotos são tratadas aqui no seu aparelho e não ficam guardadas. Só luz e cor mudam: o seu produto não é redesenhado.">
+        <div className="ad-row">
+          <button type="button" className="ad-btn" onClick={() => inp.current.click()}><IconUpload size={18} />Escolher do aparelho</button>
+          <button type="button" className="ad-btn ghost" onClick={() => setSite(true)}><IconPhotoPlus size={18} />Usar fotos do site</button>
+        </div>
+        <input ref={inp} type="file" multiple accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { setErro(""); juntar([...e.target.files].map((f) => ({ nome: f.name.replace(/\.\w+$/, ""), blob: f }))); e.target.value = ""; }} />
+      </Card>
+      <Card title="O que fazer" desc="Vale para todas as fotos, para a grade ficar no mesmo padrão." aside={mudou && <button type="button" className="ad-btn ghost sm" onClick={() => saveSettings({ ...settings, estudio: cfg })}>Guardar como meu padrão</button>}>
+        <div className="ad-seg"><button type="button" className={cfg.modo === "luz" ? "on" : ""} onClick={() => muda({ modo: "luz" })}>Só melhorar a foto</button><button type="button" className={cfg.modo === "fundo" ? "on" : ""} onClick={() => muda({ modo: "fundo" })}>Trocar o fundo</button></div>
+        {cfg.modo === "fundo" && <div className="es-fundos">
+          {fundos.map((f) => <div key={f.id}><button type="button" className={sel.id === f.id ? "on" : ""} aria-pressed={sel.id === f.id} onClick={() => muda({ fundo: f.id })}><img src={f.url} alt="" /><span>{f.nome}</span></button>{!FUNDOS.includes(f) && <button type="button" className="ad-link" onClick={() => tiraFundo(f.id)}>Remover</button>}</div>)}
+          <div><button type="button" className="novo" onClick={() => inpF.current.click()}><b>+</b><span>Enviar meu fundo</span></button></div>
+          <input ref={inpF} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={novoFundo} />
+        </div>}
+        <div className="ad-grid2"><Field label="Formato"><select value={cfg.formato} onChange={(e) => muda({ formato: e.target.value })}>{FORMATOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field></div>
+        <details className="es-geral"><summary>Ajuste fino para todas</summary><div className="ad-grid2">{[["luz", "Luz"], ["calor", "Tom quente"], ["contraste", "Contraste"], ["nitidez", "Nitidez"]].map(([k, l]) => <Deslizante key={k} label={l} min={k === "nitidez" ? 0 : -1} v={cfg.aj[k]} onChange={(v) => muda({ aj: { ...cfg.aj, [k]: v } })} />)}</div><button type="button" className="ad-link" onClick={() => muda({ aj: AJ0 })}>Voltar ao padrão</button></details>
+      </Card>
+      {erro && <p className="ad-err">{erro}</p>}
+      {itens.length > 0 && <div className="ad-row es-todas"><strong>{itens.length} {itens.length === 1 ? "foto" : "fotos"}</strong>{itens.length > 1 && <button type="button" className="ad-btn" disabled={!!busy || !prontos.length} onClick={salvarTodas}><IconDownload size={18} />{busy || (lote ? "Guardar todas" : `Salvar ${prontos.length === itens.length ? "todas" : prontos.length}`)}</button>}<button type="button" className="ad-btn ghost" disabled={!!busy} onClick={() => setItens([])}>Limpar tela</button></div>}
+      <div className="es-grade">{itens.map((it) => <FotoEstudio key={it.id} it={it} opts={opts} fundo={fundo} fila={fila} patch={(p) => patch(it.id, p)} remover={() => setItens((l) => l.filter((x) => x.id !== it.id))} salvar={salvar} noSite={noSite} voltar={voltar} />)}</div>
+      {site && <DoSite prods={prods} onClose={() => setSite(false)} onPick={(s) => { setSite(false); setErro(""); juntar(s.map((x) => ({ nome: x.nome, url: x.url, site: x.pid }))); }} />}
+    </>
+  );
+}
