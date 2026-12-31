@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { IconUpload, IconPhotoPlus, IconDownload, IconFocus2, IconShadow, IconAdjustments, IconArrowsMove, IconTrash, IconWorldUpload, IconArrowBackUp } from "@tabler/icons-react";
+import { IconUpload, IconPhotoPlus, IconDownload, IconFocus2, IconShadow, IconAdjustments, IconArrowsMove, IconTrash, IconWorldUpload } from "@tabler/icons-react";
 import Foto from "@/components/Foto";
 import { corsUrl } from "@/lib/cors";
-import { supabase, uploadImage } from "@/lib/supabase";
+import { supabase, uploadImage, removeStored } from "@/lib/supabase";
 import { medir, aplicar, prever, limparMascara, mascara, caixa, olhar, cortar, sombras, sombraMarcada, guardarMapa, iluminar, desfocar, REDE, DEIT } from "@/lib/estudio";
 import { Card, Field } from "./ui";
 
@@ -158,7 +158,7 @@ function Deslizante({ label, v, min = -1, max = 1, onChange }) {
 }
 
 /* ---------- uma foto ---------- */
-function FotoEstudio({ it, opts, patch, remover, salvar, noSite, voltar, fila }) {
+function FotoEstudio({ it, opts, patch, remover, salvar, noSite, fila }) {
   const cv = useRef(), arr = useRef(null);
   const [erro, setErro] = useState(""), [pronto, setPronto] = useState(false), [antes, setAntes] = useState(false), [abre, setAbre] = useState(""), [ret, setRet] = useState(""), [pct, setPct] = useState(null), [ocup, setOcup] = useState("");
   const razao = opts.razao || (it.prev ? it.prev.height / it.prev.width : 4 / 3);
@@ -204,8 +204,7 @@ function FotoEstudio({ it, opts, patch, remover, salvar, noSite, voltar, fila })
       {abre === "luz" && <div className="es-aj"><p className="ad-muted">Vale só para esta foto.</p>{AJUSTES.map(([k, l, m]) => <Deslizante key={k} label={l} min={m} v={aj[k]} onChange={(v) => patch({ aj: { ...aj, [k]: v } })} />)}<button type="button" className="ad-link" onClick={() => patch({ aj: null })}>Voltar ao padrão</button></div>}
       <div className="ad-row">
         <button type="button" className="ad-btn" disabled={!ok || !!ocup} onClick={faz("salvar", () => salvar(it))}><IconDownload size={18} />{ocup === "salvar" ? "Gerando…" : it.arquivo ? "Guardar no aparelho" : "Salvar foto"}</button>
-        {it.site && !it.troca && <button type="button" className="ad-btn ghost" disabled={!ok || !!ocup} onClick={faz("site", () => noSite(it))}><IconWorldUpload size={18} />{ocup === "site" ? "Enviando…" : "Colocar no site"}</button>}
-        {it.troca && <button type="button" className="ad-btn ghost" disabled={!!ocup} onClick={faz("volta", () => voltar(it))}><IconArrowBackUp size={18} />{ocup === "volta" ? "Voltando…" : "Voltar a foto antiga"}</button>}
+        {it.site && <button type="button" className="ad-btn ghost" disabled={!ok || !!ocup || it.noAr} onClick={faz("site", () => noSite(it))}><IconWorldUpload size={18} />{ocup === "site" ? "Enviando…" : it.noAr ? "Já está no site" : "Colocar no site"}</button>}
       </div>
       {ret && <Retoque tipo={ret} it={it} aj={aj} onClose={() => setRet("")} onSave={(r) => { patch(ret === "sombra" ? r : { mask: r, mapa: mapaAuto(it.prev, r.c) }); setRet(""); }} />}
     </article>
@@ -221,10 +220,10 @@ export default function Estudio({ settings, saveSettings, prods, setProds, setTo
   const razao = FORMATOS.find(([k]) => k === cfg.formato)?.[2] ?? 4 / 3;
   const opts = { razao, aj: cfg.aj };
   const muda = (p) => setCfg((c) => ({ ...c, ...p }));
-  const patch = (id, p) => setItens((l) => l.map((x) => (x.id === id ? { ...x, ...p, arquivo: null } : x)));
+  const patch = (id, p) => setItens((l) => l.map((x) => (x.id === id ? { ...x, ...p, arquivo: null, noAr: false } : x)));
   const mudou = JSON.stringify(lerCfg(settings.estudio)) !== JSON.stringify(cfg);
 
-  useEffect(() => { setItens((l) => l.map((x) => ({ ...x, arquivo: null }))); }, [cfg]);
+  useEffect(() => { setItens((l) => l.map((x) => ({ ...x, arquivo: null, noAr: false }))); }, [cfg]);
 
   function juntar(lista) { // [{ nome, blob } | { nome, url, site }]
     const novos = lista.map((x) => ({ id: ++nid.current, pos: POS0, aj: null, ...x }));
@@ -267,25 +266,35 @@ export default function Estudio({ settings, saveSettings, prods, setProds, setTo
     try { for (const [i, it] of prontos.entries()) { setBusy(`Gerando ${i + 1} de ${prontos.length}…`); fs.push(new File([await fila(() => gerar(it))], nomeArq(it), { type: "image/jpeg" })); } if (!(await entregar(fs))) { setLote(fs); setToast("Fotos prontas. Toque em Guardar todas."); } } catch (e) { setErro(e.message); }
     setBusy("");
   }
-  /* troca o endereço da foto no produto, sem mexer em mais nada */
-  async function trocar(pid, de, para, original) {
+  /* põe a foto nova no lugar da antiga, na mesma posição. Devolve os arquivos que sobraram. */
+  async function trocar(pid, de, para) {
     const { data: p, error } = await supabase.from("products").select("*").eq("id", pid).maybeSingle();
     if (error || !p) throw new Error("Não foi possível abrir o produto agora.");
     if (!(p.photos || []).includes(de)) throw new Error("Esta foto não está mais no produto. Atualize a página e tente de novo.");
-    const orig = { ...(p.specs?._originais || {}) }, antiga = orig[de]; delete orig[de]; if (original) orig[para] = original;
+    const orig = { ...(p.specs?._originais || {}) }, antiga = orig[de]; delete orig[de];
     const row = { photos: p.photos.map((u) => (u === de ? para : u)), variations: (p.variations || []).map((g) => ({ ...g, values: (g.values || []).map((v) => (v.photo === de ? { ...v, photo: para } : v)) })), specs: { ...(p.specs || {}), _originais: orig } };
     const { data: ok, error: e2 } = await supabase.from("products").update(row).eq("id", pid).select().maybeSingle();
     if (e2 || !ok) throw new Error("Não foi possível trocar a foto no site.");
     setProds((l) => l.map((x) => (x.id === pid ? ok : x)));
-    return antiga;
+    return [de, antiga].filter(Boolean);
+  }
+  /* apaga de vez a foto antiga, menos se ela ainda aparece em outro lugar (outro produto, pedido, recibo...). Na dúvida, não apaga. */
+  async function apagarAntigas(urls) {
+    const onde = [["products", "photos,variations,options,specs,custom_fields,description"], ["orders", "items"], ["receipts", "items"], ["settings", "data"], ["admin_settings", "data"], ["topo_config", "data"], ["orc_quotes", "data"]];
+    const r = await Promise.all(onde.map(([t, c]) => supabase.from(t).select(c, { count: "exact" })));
+    if (r.some((x) => x.error || !x.data || x.count == null || x.data.length < x.count)) return;
+    const usado = JSON.stringify(r.map((x) => x.data));
+    await removeStored([...new Set(urls)].filter((u) => { const nome = u.split("?")[0].split("/").pop(); return nome && !usado.includes(nome); }));
   }
   async function noSite(it) {
-    if (!window.confirm(`Trocar esta foto em “${it.nome}” no site? A foto antiga fica guardada e dá para voltar.`)) return;
+    if (!window.confirm(`Colocar esta foto em “${it.nome}” no lugar da antiga?\n\nA antiga sai do site e é apagada de vez.`)) return;
+    let { blob } = it;
+    if (!blob) { const res = await fetch(corsUrl(it.url)).catch(() => null); if (!res?.ok) throw new Error("Não foi possível abrir esta foto agora. Tente de novo."); blob = await res.blob(); } // fica só na tela, para continuar ajustando
     const url = await uploadImage(new File([await fila(() => gerar(it, 1600, 0.92))], "foto.jpg", { type: "image/jpeg" }));
-    const antiga = await trocar(it.site, it.url, url, it.url);
-    setItens((l) => l.map((x) => (x.id === it.id ? { ...x, troca: { nova: url, antiga } } : x))); setToast("Foto trocada no site");
+    const sobra = await trocar(it.site, it.url, url);
+    setItens((l) => l.map((x) => (x.id === it.id ? { ...x, blob, url, noAr: true } : x))); setToast("Foto trocada no site");
+    await apagarAntigas(sobra).catch(() => {});
   }
-  async function voltar(it) { await trocar(it.site, it.troca.nova, it.url, it.troca.antiga); setItens((l) => l.map((x) => (x.id === it.id ? { ...x, troca: null } : x))); setToast("A foto antiga voltou"); }
 
   return (
     <>
@@ -303,7 +312,7 @@ export default function Estudio({ settings, saveSettings, prods, setProds, setTo
       </Card>
       {erro && <p className="ad-err">{erro}</p>}
       {itens.length > 0 && <div className="ad-row es-todas"><strong>{itens.length} {itens.length === 1 ? "foto" : "fotos"}</strong>{itens.length > 1 && <button type="button" className="ad-btn" disabled={!!busy || !prontos.length} onClick={salvarTodas}><IconDownload size={18} />{busy || (lote ? "Guardar todas" : `Salvar ${prontos.length === itens.length ? "todas" : prontos.length}`)}</button>}<button type="button" className="ad-btn ghost" disabled={!!busy} onClick={() => setItens([])}>Limpar tela</button></div>}
-      <div className="es-grade">{itens.map((it) => <FotoEstudio key={it.id} it={it} opts={opts} fila={fila} patch={(p) => patch(it.id, p)} remover={() => setItens((l) => l.filter((x) => x.id !== it.id))} salvar={salvar} noSite={noSite} voltar={voltar} />)}</div>
+      <div className="es-grade">{itens.map((it) => <FotoEstudio key={it.id} it={it} opts={opts} fila={fila} patch={(p) => patch(it.id, p)} remover={() => setItens((l) => l.filter((x) => x.id !== it.id))} salvar={salvar} noSite={noSite} />)}</div>
       {site && <DoSite prods={prods} onClose={() => setSite(false)} onPick={(s) => { setSite(false); setErro(""); juntar(s.map((x) => ({ nome: x.nome, url: x.url, site: x.pid }))); }} />}
     </>
   );

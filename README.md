@@ -63,4 +63,4 @@ Rode **uma vez** `supabase/migration_etiquetas.sql` no SQL Editor. Ele cria a co
 Em **Painel → Estúdio de fotos** a Gio deixa as fotos com a mesma luz e cor, tira sombras e, se quiser, desfoca o que está em volta do produto. Tudo é feito no próprio aparelho: nada é enviado até tocar em **Colocar no site**. Não há IA criando imagem nem recorte: a sombra sai multiplicando a foto original por um mapa de luz.
 - `lib/estudio.js`: luz, cor, sombras e desfoque. `components/admin/Estudio.js`: a tela.
 - Redes que localizam o produto (para protegê-lo e mantê-lo em foco): `public/estudio/recorte.onnx` (Silueta, família U²-Net, do projeto rembg) e `detalhe-a.onnx`/`detalhe-b.onnx` (MobileSAM, Apache-2.0). `public/estudio/ort/` é o onnxruntime-web 1.20.1 (MIT). São ~100 MB, baixados só na primeira foto e guardados no navegador.
-- O padrão fica em `settings.data.estudio`. Ao trocar uma foto no site, a antiga continua guardada em `specs._originais`.
+- O padrão fica em `settings.data.estudio`. Ao colocar uma foto no site, a antiga é apagada do armazenamento, a não ser que ainda apareça em outro produto, pedido ou recibo.
