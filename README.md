@@ -58,3 +58,9 @@ Rode **uma vez** `supabase/migration_etiquetas.sql` no SQL Editor. Ele cria a co
 - Em **Painel → Artes disponíveis**, cada galeria tem o campo **“Aparece na aba”**: *Artes disponíveis* ou *Artes para etiqueta escolar*.
 - A aba de etiquetas (`/etiquetas`) é ligada no card **“Aba Artes para etiqueta escolar”** da mesma tela.
 - Quando a arte tem nome, ele aparece na legenda e no arquivo baixado no lugar de “Modelo 01”.
+
+## Estúdio de fotos (painel)
+Em **Painel → Estúdio de fotos** a Gio deixa as fotos com a mesma luz e cor e, se quiser, troca o fundo. Tudo é feito no próprio aparelho: nada é enviado até tocar em **Colocar no site**. Não há IA criando imagem; o produto só recebe ajuste de luz e cor.
+- `lib/estudio.js`: luz, cor e recorte. `components/admin/Estudio.js`: a tela.
+- `public/estudio/recorte.onnx` (Silueta, da família U²-Net, distribuída pelo projeto rembg) encontra o produto; `public/estudio/ort/` é o onnxruntime-web 1.20.1 (MIT). São ~55 MB, baixados só na primeira troca de fundo e guardados no navegador.
+- O padrão e os fundos enviados ficam em `settings.data.estudio`. Ao trocar uma foto no site, a antiga continua guardada em `specs._originais`.

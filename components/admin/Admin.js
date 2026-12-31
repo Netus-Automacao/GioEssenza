@@ -15,24 +15,25 @@ import Miolos from "./Miolos";
 import Receipts from "./Receipts";
 import Sales from "./Sales";
 import Quotes from "./Quotes";
+import Estudio from "./Estudio";
 import NewVersion from "./NewVersion";
 import { IconLayoutDashboard, IconPackage, IconShoppingBag, IconReceipt, IconChartBar, IconCalculator, IconBuildingStore, IconPhoto, IconPalette,
-  IconClock, IconTruck, IconCreditCard, IconHeartHandshake, IconStar, IconShieldCheck, IconCategory, IconBrush, IconBook, IconDroplet } from "@tabler/icons-react";
+  IconClock, IconTruck, IconCreditCard, IconHeartHandshake, IconStar, IconShieldCheck, IconCategory, IconBrush, IconBook, IconDroplet, IconCamera } from "@tabler/icons-react";
 
 const TABS = [
   ["dashboard", "Visão geral"], ["produtos", "Produtos"], ["pedidos", "Pedidos"], ["recibos", "Recibos"], ["vendas", "Gestão de vendas"], ["orcamentos", "Orçamentos"],
   ["loja", "Identidade da loja"], ["banner", "Banner de destaque"], ["cores", "Cores e fontes"],
-  ["horarios", "Horário de funcionamento"], ["entrega", "Entrega e retirada"], ["pagamento", "Pagamento"], ["sobre", "Sobre nós"], ["avaliacoes", "Avaliações"], ["politicas", "Políticas"], ["categorias", "Categorias"], ["artes", "Artes disponíveis"], ["miolos", "Miolos disponíveis"], ["marca", "Artes com marca d'água"],
+  ["horarios", "Horário de funcionamento"], ["entrega", "Entrega e retirada"], ["pagamento", "Pagamento"], ["sobre", "Sobre nós"], ["avaliacoes", "Avaliações"], ["politicas", "Políticas"], ["categorias", "Categorias"], ["artes", "Artes disponíveis"], ["miolos", "Miolos disponíveis"], ["marca", "Artes com marca d'água"], ["estudio", "Estúdio de fotos"],
 ];
 // menu lateral: grupos e ícones (a ordem das abas segue a dos grupos)
 const ICONS = { dashboard: IconLayoutDashboard, produtos: IconPackage, pedidos: IconShoppingBag, recibos: IconReceipt, vendas: IconChartBar, orcamentos: IconCalculator,
   loja: IconBuildingStore, banner: IconPhoto, cores: IconPalette, horarios: IconClock, entrega: IconTruck, pagamento: IconCreditCard, sobre: IconHeartHandshake,
-  avaliacoes: IconStar, politicas: IconShieldCheck, categorias: IconCategory, artes: IconBrush, miolos: IconBook, marca: IconDroplet };
+  avaliacoes: IconStar, politicas: IconShieldCheck, categorias: IconCategory, artes: IconBrush, miolos: IconBook, marca: IconDroplet, estudio: IconCamera };
 const GROUPS = [
   ["Gestão", ["dashboard", "produtos", "pedidos", "recibos", "vendas", "orcamentos"]],
   ["Aparência do site", ["loja", "banner", "cores"]],
   ["Informações da loja", ["horarios", "entrega", "pagamento", "sobre", "avaliacoes", "politicas"]],
-  ["Catálogo e artes", ["categorias", "artes", "miolos", "marca"]],
+  ["Catálogo e artes", ["estudio", "categorias", "artes", "miolos", "marca"]],
 ];
 const go = (t) => window.history.pushState(null, "", `/admin/${t}`);
 
@@ -166,7 +167,7 @@ function Dashboard({ initialTab }) {
   }
 
   const props = { s: draft, set, save, cats, prods, setToast, setTab };
-  const isSettings = !["produtos", "categorias", "pedidos", "recibos", "vendas", "orcamentos", "marca"].includes(tab);
+  const isSettings = !["produtos", "categorias", "pedidos", "recibos", "vendas", "orcamentos", "marca", "estudio"].includes(tab);
 
   return (
     <div className="ad">
@@ -203,6 +204,7 @@ function Dashboard({ initialTab }) {
         {tab === "categorias" && <Categories cats={cats} setCats={setCats} prods={prods} setToast={setToast} setTab={setTab} />}
         {tab === "miolos" && <Miolos settings={saved} saveSettings={save} setToast={setToast} />}
         {tab === "marca" && <ClientArts settings={saved} saveSettings={save} setToast={setToast} />}
+        {tab === "estudio" && <Estudio settings={saved} saveSettings={save} prods={prods} setProds={setProds} setToast={setToast} />}
         {tab === "artes" && <Arts settings={saved} saveSettings={save} setToast={setToast} />}
         {tab === "produtos" && <Products key={newProduct} startNew={newProduct > 0} settings={saved} cats={cats} prods={prods} setProds={setProds} setToast={setToast} setTab={setTab} />}
         {isSettings && (dirty || saving) && (
