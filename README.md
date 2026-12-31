@@ -60,7 +60,7 @@ Rode **uma vez** `supabase/migration_etiquetas.sql` no SQL Editor. Ele cria a co
 - Quando a arte tem nome, ele aparece na legenda e no arquivo baixado no lugar de “Modelo 01”.
 
 ## Estúdio de fotos (painel)
-Em **Painel → Estúdio de fotos** a Gio deixa as fotos com a mesma luz e cor e, se quiser, troca o fundo. Tudo é feito no próprio aparelho: nada é enviado até tocar em **Colocar no site**. Não há IA criando imagem; o produto só recebe ajuste de luz e cor.
-- `lib/estudio.js`: luz, cor e recorte. `components/admin/Estudio.js`: a tela.
-- Recorte em duas etapas: `public/estudio/recorte.onnx` (Silueta, família U²-Net, do projeto rembg) acha o produto e `detalhe-a.onnx`/`detalhe-b.onnx` (MobileSAM, Apache-2.0) cortam com precisão. `public/estudio/ort/` é o onnxruntime-web 1.20.1 (MIT). São ~100 MB, baixados só na primeira troca de fundo e guardados no navegador.
-- O padrão e os fundos enviados ficam em `settings.data.estudio`. Ao trocar uma foto no site, a antiga continua guardada em `specs._originais`.
+Em **Painel → Estúdio de fotos** a Gio deixa as fotos com a mesma luz e cor, tira sombras e, se quiser, desfoca o que está em volta do produto. Tudo é feito no próprio aparelho: nada é enviado até tocar em **Colocar no site**. Não há IA criando imagem nem recorte: a sombra sai multiplicando a foto original por um mapa de luz.
+- `lib/estudio.js`: luz, cor, sombras e desfoque. `components/admin/Estudio.js`: a tela.
+- Redes que localizam o produto (para protegê-lo e mantê-lo em foco): `public/estudio/recorte.onnx` (Silueta, família U²-Net, do projeto rembg) e `detalhe-a.onnx`/`detalhe-b.onnx` (MobileSAM, Apache-2.0). `public/estudio/ort/` é o onnxruntime-web 1.20.1 (MIT). São ~100 MB, baixados só na primeira foto e guardados no navegador.
+- O padrão fica em `settings.data.estudio`. Ao trocar uma foto no site, a antiga continua guardada em `specs._originais`.
